@@ -181,7 +181,37 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
   await c2.close();
 }
 
-// ---------- 5. Telefon kengligi ----------
+// ---------- 5. Litsenziya bilan obunani faollashtirish va yo‘riqnoma ----------
+{
+  const { ctx, page } = await newPage(1366, 900);
+  await login(page, 'mehmon', 'mehmon123');
+  await page.goto(`${BASE}#/obunalar`);
+  await page.waitForSelector('#license-code');
+  // Avvalgi ishga tushirishdan qolgan tarifni tozalash.
+  if (await page.isVisible('button:has-text("Bepul tarifga qaytish")')) await page.click('button:has-text("Bepul tarifga qaytish")');
+  await page.type('#license-code', 'kadr std aaaa bbbb');
+  check('Litsenziya: kod KADR-STD-AAAA-BBBB ko‘rinishiga keladi', (await page.inputValue('#license-code')) === 'KADR-STD-AAAA-BBBB');
+  await page.click('.license__form button[type=submit]');
+  await page.waitForSelector('#license-err');
+  check('Litsenziya: noto‘g‘ri kod rad etiladi', (await page.innerText('#license-err')).includes('topilmadi'));
+  // Haqiqiy kod repoda saqlanmaydi: LICENSE_CODE=KADR-STD-... npm run e2e
+  if (process.env.LICENSE_CODE) {
+    await page.fill('#license-code', '');
+    await page.type('#license-code', process.env.LICENSE_CODE);
+    await page.click('.license__form button[type=submit]');
+    await page.waitForSelector('.toast');
+    check('Litsenziya: tarif faollashdi', /STD|PRO/.test(await page.innerText('.user-chip')));
+    await page.click('button:has-text("Bepul tarifga qaytish")');
+    await page.waitForTimeout(400);
+    check('Litsenziya: bepul tarifga qaytish', !/STD|PRO/.test(await page.innerText('.user-chip')));
+  }
+  await page.goto(`${BASE}#/yoriqnoma`);
+  await page.waitForSelector('.yt-player');
+  check('Yo‘riqnoma: pleyer joyi va 6 ta bo‘lim', (await page.locator('.chapter').count()) === 6);
+  await ctx.close();
+}
+
+// ---------- 6. Telefon kengligi ----------
 for (const [w, h] of [[360, 740], [390, 844]]) {
   const { ctx, page } = await newPage(w, h, { isMobile: true, hasTouch: true });
   await login(page);
@@ -196,6 +226,9 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await page.waitForSelector('.chat');
   check(`${w}px: AI Agent’da gorizontal skroll yo‘q`, await noHScroll(page));
   await page.screenshot({ path: `${SHOTS}/agent-${w}.png` });
+  await page.goto(`${BASE}#/yoriqnoma`);
+  await page.waitForSelector('.yt-player');
+  check(`${w}px: yo‘riqnomada gorizontal skroll yo‘q`, await noHScroll(page));
   await ctx.close();
 }
 

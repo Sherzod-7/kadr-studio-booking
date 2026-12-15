@@ -2,6 +2,7 @@
 // Sayt backend’siz statik hostingda ochilsa (masalan, GitHub Pages), o‘sha demo hisoblar
 // brauzerning o‘zida SHA-256 xeshi orqali tekshiriladi va bu foydalanuvchiga aytiladi.
 import { useSyncExternalStore } from 'react';
+import LICENSES from '../data/licenses.json';
 
 export type Plan = 'free' | 'standard' | 'pro';
 export interface User {
@@ -80,10 +81,30 @@ async function sha256(text: string): Promise<string> {
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Backend’siz rejimda litsenziya bilan o‘zgargan tariflar shu brauzerda saqlanadi.
+const OFFLINE_PLANS_KEY = 'kadr.offlinePlans.v1';
+function readOfflinePlans(): Record<string, Plan> {
+  try {
+    return JSON.parse(window.localStorage.getItem(OFFLINE_PLANS_KEY) ?? '{}') as Record<string, Plan>;
+  } catch {
+    return {};
+  }
+}
+function writeOfflinePlan(userId: string, plan: Plan) {
+  try {
+    window.localStorage.setItem(OFFLINE_PLANS_KEY, JSON.stringify({ ...readOfflinePlans(), [userId]: plan }));
+  } catch {
+    /* xotirada qoladi */
+  }
+}
+
 async function offlineLogin(login: string, password: string): Promise<User | null> {
   if (!crypto?.subtle) return null;
   const h = await sha256(`${login}:${password}`);
-  return OFFLINE_USERS.find((u) => u.user.login === login && u.hash === h)?.user ?? null;
+  const user = OFFLINE_USERS.find((u) => u.user.login === login && u.hash === h)?.user ?? null;
+  if (!user) return null;
+  const override = readOfflinePlans()[user.id];
+  return override ? { ...user, plan: override } : user;
 }
 
 /** Javob JSON emas (masalan, statik hosting index.html qaytardi) — backend yo‘q deb hisoblaymiz. */
@@ -162,3 +183,93 @@ export async function verifySession() {
 }
 
 export const PLAN_DISCOUNT: Record<Plan, number> = { free: 0, standard: 5, pro: 10 };
+
+// ---------- litsenziya ----------
+
+export type LicenseError = 'format' | 'invalid' | 'already' | 'many' | 'server' | 'auth';
+export type LicenseResult = { ok: true; plan: Plan } | { ok: false; error: LicenseError; plan?: Plan };
+
+/** "kadr pro ulhh aamj" → "KADRPROULHHAAMJ" */
+export const normalizeLicense = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+/** Yozish davomida ko‘rinish: KADR-PRO-XXXX-XXXX */
+export function formatLicense(input: string): string {
+  const c = normalizeLicense(input).slice(0, 15);
+  const parts = [c.slice(0, 4), c.slice(4, 7), c.slice(7, 11), c.slice(11, 15)].filter(Boolean);
+  return parts.join('-');
+}
+
+const LICENSE_RE = /^KADR(PRO|STD)[A-Z0-9]{8}$/;
+
+async function offlineLicense(code: string): Promise<Plan | null> {
+  if (!crypto?.subtle) return null;
+  const h = await sha256(code);
+  const lic = (LICENSES as { plan: Plan; hash: string }[]).find((l) => l.hash === h);
+  return lic ? lic.plan : null;
+}
+
+function applyPlan(plan: Plan) {
+  const s = session;
+  if (!s) return;
+  if (s.offline) writeOfflinePlan(s.user.id, plan);
+  set({ ...s, user: { ...s.user, plan } });
+}
+
+export async function activateLicense(raw: string): Promise<LicenseResult> {
+  const s = session;
+  if (!s) return { ok: false, error: 'auth' };
+  const code = normalizeLicense(raw);
+  if (!LICENSE_RE.test(code)) return { ok: false, error: 'format' };
+
+  if (!s.offline) {
+    let res: Response | null = null;
+    try {
+      res = await fetch(`${API}/license/activate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}` },
+        body: JSON.stringify({ code }),
+      });
+    } catch {
+      res = null;
+    }
+    const data = res ? ((await jsonOrNull(res)) as { user?: unknown; error?: string } | null) : null;
+    if (res && data) {
+      if (res.ok && isUser(data.user)) {
+        set({ ...s, user: data.user });
+        return { ok: true, plan: data.user.plan };
+      }
+      if (res.status === 409) return { ok: false, error: 'already', plan: s.user.plan };
+      if (res.status === 404) return { ok: false, error: 'invalid' };
+      if (res.status === 400) return { ok: false, error: 'format' };
+      if (res.status === 429) return { ok: false, error: 'many' };
+      if (res.status === 401) return { ok: false, error: 'auth' };
+      return { ok: false, error: 'server' };
+    }
+    // Backend javob bermadi — brauzerdagi tekshiruvga o‘tamiz.
+  }
+  const plan = await offlineLicense(code);
+  if (!plan) return { ok: false, error: 'invalid' };
+  if (plan === s.user.plan) return { ok: false, error: 'already', plan };
+  if (!s.offline) set({ ...s, offline: true });
+  applyPlan(plan);
+  return { ok: true, plan };
+}
+
+/** Demo: obunani bekor qilib, bepul tarifga qaytish. */
+export async function resetPlan(): Promise<void> {
+  const s = session;
+  if (!s) return;
+  if (!s.offline) {
+    try {
+      const res = await fetch(`${API}/license/reset`, { method: 'POST', headers: { Authorization: `Bearer ${s.token}` } });
+      const data = (await jsonOrNull(res)) as { user?: unknown } | null;
+      if (res.ok && data && isUser(data.user)) {
+        set({ ...s, user: data.user });
+        return;
+      }
+    } catch {
+      /* zaxiraga o‘tamiz */
+    }
+  }
+  applyPlan('free');
+}

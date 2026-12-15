@@ -55,6 +55,29 @@ npm start          # backend + tayyor sayt bitta serverda → http://localhost:8
 - **Obunalar**: Standard (reklamasiz, har xaridga 5% chegirma) va Pro (reklamasiz, 10% chegirma, AI yordamchi).
   Obunani sotib olish o‘chirilgan — faqat namoyish. Chegirma hisob tarifiga qarab avtomatik qo‘llanadi.
 
+## Obunani litsenziya kodi bilan faollashtirish
+
+**Obunalar** bo‘limida litsenziya kodini kiritib “Faollashtirish” bosiladi: Standard (5% chegirma, reklamasiz)
+yoki Pro (10% chegirma, reklamasiz, AI Agent) darhol yoqiladi. Demo uchun “Bepul tarifga qaytish” tugmasi ham bor.
+
+- Kod ko‘rinishi: `KADR-PRO-XXXX-XXXX` yoki `KADR-STD-XXXX-XXXX` (katta-kichik harf va chiziqchalar muhim emas).
+- Repoda kodlarning o‘zi emas, faqat SHA-256 xeshlari saqlanadi: `src/data/licenses.json`.
+  Backend ham, backend’siz statik sayt ham shu ro‘yxat bo‘yicha tekshiradi.
+- Faollashtirilgan tarif backend’da `server/.data/plans.json` da, statik saytda esa brauzerda saqlanadi.
+- Yangi kod yaratish: `npm run license -- pro 3` (yoki `standard`) — kodlar ekranga chiqadi, xeshlari ro‘yxatga qo‘shiladi.
+
+## Yo‘riqnoma (video)
+
+**Yo‘riqnoma** bo‘limi YouTube’dagi video sahifasiga o‘xshaydi: o‘z pleyerimiz (qizil progress chizig‘i, ovoz, tezlik,
+to‘liq ekran, YouTube tugmalari k/j/l/f/m), sarlavha, kanal qatori, “Yoqdi”/“Ulashish”, tavsif va bo‘limlar ro‘yxati.
+
+Videoni ulash — `src/data/guide.ts`:
+- `src: 'media/guide.mp4'` — fayl `public/media/` da (tavsiya: shunda o‘z pleyerimiz ishlaydi);
+- yoki Google Drive havolasi — Drive pleyeri ichida ochiladi;
+- `chapters[].at` — har bir bo‘lim boshlanadigan soniya.
+
+Video ulanmaguncha “Video tez orada” ekrani ko‘rinadi.
+
 ## Suratlar
 
 Studiya suratlari va to‘rt fasl manzarasi **Higgsfield**’da (GPT Image) yaratilgan; ro‘yxat — `scripts/higgsfield-images.json`.

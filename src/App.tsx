@@ -8,6 +8,7 @@ import { matchPath, useLocation } from './lib/router';
 import { AgentPage } from './pages/AgentPage';
 import { BookingsPage } from './pages/BookingsPage';
 import { CatalogPage } from './pages/CatalogPage';
+import { GuidePage } from './pages/GuidePage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlansPage } from './pages/PlansPage';
@@ -46,6 +47,9 @@ function Shell() {
   } else if (path === '/ai-agent') {
     page = <AgentPage />;
     section = 'agent';
+  } else if (path === '/yoriqnoma') {
+    page = <GuidePage />;
+    section = 'guide';
   } else if (path === '/obunalar') {
     page = <PlansPage />;
     section = 'plans';
@@ -62,6 +66,7 @@ function Shell() {
     bookings: `${f.t('nav.bookings')} — Kadr`,
     plans: `${f.t('nav.plans')} — Kadr`,
     agent: `${f.t('nav.agent')} — Kadr`,
+    guide: `${f.t('nav.guide')} — Kadr`,
     other: `Kadr — ${f.t('brand.tagline')}`,
   };
 

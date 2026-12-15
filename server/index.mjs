@@ -2,15 +2,17 @@
 //   • POST /api/auth/login   { login, password } → { token, user }
 //   • GET  /api/auth/me      Authorization: Bearer <token> → { user }
 //   • POST /api/auth/logout  → 204
+//   • POST /api/license/activate { code } → { user }   (Bearer token; obunani litsenziya kodi bilan faollashtirish)
+//   • POST /api/license/reset             → { user }   (demo: bepul tarifga qaytish)
 //   • GET  /api/health       → { ok: true }
 // Production rejimida (npm start) dist/ papkasidagi tayyor saytni ham shu server beradi.
 //
 // Parollar server/users.json faylida scrypt xeshi ko‘rinishida saqlanadi (ochiq parol yo‘q).
 // Token — HMAC-SHA256 bilan imzolangan qisqa JSON (JWT’ga o‘xshash), 7 kun amal qiladi.
 import { createServer } from 'node:http';
-import { createHmac, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
+import { createHash, createHmac, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
+import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -36,7 +38,25 @@ const SECRET = loadSecret();
 
 // ---------- foydalanuvchilar ----------
 const users = JSON.parse(readFileSync(join(ROOT, 'users.json'), 'utf8'));
-const publicUser = (u) => ({ id: u.id, login: u.login, name: u.name, plan: u.plan });
+
+// Litsenziya bilan faollashtirilgan tariflar (server/.data/plans.json — git’ga tushmaydi).
+const PLANS_FILE = join(ROOT, '.data', 'plans.json');
+let planOverrides = {};
+try {
+  planOverrides = JSON.parse(readFileSync(PLANS_FILE, 'utf8'));
+} catch {
+  planOverrides = {};
+}
+function savePlans() {
+  mkdirSync(join(ROOT, '.data'), { recursive: true });
+  writeFileSync(PLANS_FILE, JSON.stringify(planOverrides, null, 2));
+}
+const planOf = (u) => planOverrides[u.id] ?? u.plan;
+const publicUser = (u) => ({ id: u.id, login: u.login, name: u.name, plan: planOf(u) });
+
+// Litsenziya kodlari: faqat SHA-256 xeshlari saqlanadi (src/data/licenses.json, sayt bilan umumiy).
+const LICENSES = JSON.parse(readFileSync(resolve(ROOT, '..', 'src', 'data', 'licenses.json'), 'utf8'));
+const normalizeCode = (code) => String(code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 async function verifyPassword(password, stored) {
   const [algo, saltHex, keyHex] = String(stored).split('$');
@@ -148,6 +168,33 @@ async function handleApi(req, res, path) {
 
   if (path === '/api/auth/logout' && req.method === 'POST') return send(res, 204);
 
+  if ((path === '/api/license/activate' || path === '/api/license/reset') && req.method === 'POST') {
+    const user = readToken(bearer(req));
+    if (!user) return send(res, 401, { error: 'unauthorized' });
+    if (path === '/api/license/reset') {
+      planOverrides[user.id] = 'free';
+      savePlans();
+      return send(res, 200, { user: publicUser(user) });
+    }
+    const ip = req.socket.remoteAddress ?? 'unknown';
+    if (tooManyAttempts(`lic:${ip}`)) return send(res, 429, { error: 'too-many-attempts' });
+    let body;
+    try {
+      body = await readJson(req);
+    } catch {
+      return send(res, 400, { error: 'bad-request' });
+    }
+    const code = normalizeCode(body.code);
+    if (!/^KADR(PRO|STD)[A-Z0-9]{8}$/.test(code)) return send(res, 400, { error: 'format' });
+    const hash = createHash('sha256').update(code).digest('hex');
+    const lic = LICENSES.find((l) => l.hash === hash);
+    if (!lic) return send(res, 404, { error: 'invalid' });
+    if (planOf(user) === lic.plan) return send(res, 409, { error: 'already', user: publicUser(user) });
+    planOverrides[user.id] = lic.plan;
+    savePlans();
+    return send(res, 200, { user: publicUser(user) });
+  }
+
   return send(res, 404, { error: 'not-found' });
 }
 
@@ -160,6 +207,8 @@ const MIME = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
   '.woff2': 'font/woff2',
   '.json': 'application/json',
   '.ico': 'image/x-icon',
@@ -182,13 +231,35 @@ async function serveStatic(req, res, path) {
     file = join(DIST, 'index.html');
   }
   try {
-    const data = await readFile(file);
+    const info = await stat(file);
+    const type = MIME[extname(file)] ?? 'application/octet-stream';
     const immutable = file.includes(`${join(DIST, 'assets')}`);
-    res.writeHead(200, {
-      'Content-Type': MIME[extname(file)] ?? 'application/octet-stream',
-      'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
-    });
-    res.end(data);
+    const cache = immutable ? 'public, max-age=31536000, immutable' : 'no-cache';
+    // Video surish (seek) uchun Range so‘rovlari: "bytes=start-end".
+    const range = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
+    if (range) {
+      let start = range[1] ? Number(range[1]) : info.size - Number(range[2]);
+      let end = range[1] && range[2] ? Number(range[2]) : info.size - 1;
+      if (!range[1]) end = info.size - 1;
+      start = Math.max(0, start);
+      end = Math.min(end, info.size - 1);
+      if (start > end || start >= info.size) {
+        res.writeHead(416, { 'Content-Range': `bytes */${info.size}` });
+        return res.end();
+      }
+      res.writeHead(206, {
+        'Content-Type': type,
+        'Content-Length': end - start + 1,
+        'Content-Range': `bytes ${start}-${end}/${info.size}`,
+        'Accept-Ranges': 'bytes',
+        'Cache-Control': cache,
+      });
+      if (req.method === 'HEAD') return res.end();
+      return createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': info.size, 'Accept-Ranges': 'bytes', 'Cache-Control': cache });
+    if (req.method === 'HEAD') return res.end();
+    createReadStream(file).pipe(res);
   } catch {
     send(res, 404, 'Not found');
   }
