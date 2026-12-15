@@ -1,4 +1,4 @@
-// Toshkent xaritasi (Leaflet + CARTO/OpenStreetMap plitkalari).
+// Toshkent xaritasi (Leaflet + OpenStreetMap plitkalari; tungi rejimda CSS filtr bilan qorong‘ilashtiriladi).
 //   • "districts" rejimi: 12 tuman belgisi (ichida studiyalar soni) va studiya nuqtalari;
 //     tuman bosilsa — tanlanadi va xarita o‘sha hududga yaqinlashadi.
 //   • "single" rejimi: studiya sahifasida bitta manzil.
@@ -12,12 +12,8 @@ import { useSettings } from '../../settings/store';
 
 const TASHKENT_BOUNDS = L.latLngBounds([41.19, 69.13], [41.39, 69.37]);
 
-const TILES = {
-  light: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-};
-const ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -68,13 +64,12 @@ export default function TashkentMap({ mode, studios, counts = {}, selected = '',
     };
   }, []);
 
-  // Kunduzgi/tungi rejimga mos plitkalar.
+  // Plitkalar bir marta qo‘shiladi; tungi rejim CSS filtri bilan (styles.css: .tmap--dark).
   useEffect(() => {
     const m = map.current;
-    if (!m) return;
-    tiles.current?.remove();
-    tiles.current = L.tileLayer(TILES[theme], { attribution: ATTRIBUTION, subdomains: 'abcd', maxZoom: 19, detectRetina: true }).addTo(m);
-  }, [theme]);
+    if (!m || tiles.current) return;
+    tiles.current = L.tileLayer(TILE_URL, { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(m);
+  }, []);
 
   // Belgilar.
   useEffect(() => {
@@ -133,5 +128,5 @@ export default function TashkentMap({ mode, studios, counts = {}, selected = '',
     else m.flyToBounds(TASHKENT_BOUNDS, { padding: [10, 10], duration: reduced ? 0 : 0.9 });
   }, [selected, mode, studios]);
 
-  return <div ref={box} className={`tmap tmap--${mode}`} role="region" aria-label={label} />;
+  return <div ref={box} className={`tmap tmap--${mode} ${theme === 'dark' ? 'tmap--dark' : ''}`} role="region" aria-label={label} />;
 }

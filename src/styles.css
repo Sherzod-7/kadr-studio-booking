@@ -503,6 +503,7 @@ main { flex: 1; outline: none; padding-bottom: 40px; }
 
 /* Leaflet belgilar */
 .leaflet-container { font-family: var(--font); background: transparent; }
+.tmap--dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.6); }
 .map-district {
   transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.8); background: rgba(255, 255, 255, 0.78); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
