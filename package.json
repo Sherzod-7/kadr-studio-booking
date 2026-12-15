@@ -13,7 +13,8 @@
     "images": "node scripts/fetch-images.mjs",
     "test": "vitest run",
     "e2e": "node scripts/e2e.mjs",
-    "license": "node scripts/license.mjs"
+    "license": "node scripts/license.mjs",
+    "unlock": "node server/unlock.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",

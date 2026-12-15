@@ -1,16 +1,36 @@
 // "Yo‘riqnoma": YouTube’dagi video sahifasiga o‘xshash ko‘rinish —
-// katta pleyer, sarlavha, kanal qatori, “Yoqdi”/“Ulashish”, tavsif va o‘ng tomonda bo‘limlar.
-import { useMemo, useState } from 'react';
+// katta pleyer, sarlavha, kanal qatori, “Yoqdi”/“Ulashish”, tavsif va o‘ng tomonda 7 ta videolik pleylist.
+// Joriy video URL’da: #/yoriqnoma?v=3. Video tugasa, keyingisi o‘zi ochiladi.
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../components/ui/Icon';
 import { toast } from '../components/ui/Toast';
 import { YtPlayer } from '../components/video/YtPlayer';
-import { driveId, GUIDE_VIDEO } from '../data/guide';
+import { GUIDE_DRIVE_FOLDER, GUIDE_PUBLISHED, GUIDE_VIDEOS, guideIndex } from '../data/guide';
 import { useI18n } from '../i18n';
+import { href, navigate, useLocation } from '../lib/router';
 
 const LIKE_KEY = 'kadr.guideLiked.v1';
+const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export function GuidePage() {
   const f = useI18n();
+  const { query } = useLocation();
+  const n = guideIndex(query.get('v'));
+  const video = GUIDE_VIDEOS[n - 1];
+  const prev = n > 1 ? GUIDE_VIDEOS[n - 2] : null;
+  const next = n < GUIDE_VIDEOS.length ? GUIDE_VIDEOS[n] : null;
+
+  // Pleylist orqali o‘tilganda keyingi video o‘zi boshlansin (birinchi ochilishda emas).
+  const [autoPlay, setAutoPlay] = useState(false);
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    setAutoPlay(true);
+  }, [n]);
+
   const [liked, setLiked] = useState(() => {
     try {
       return window.localStorage.getItem(LIKE_KEY) === '1';
@@ -19,18 +39,9 @@ export function GuidePage() {
     }
   });
   const [expanded, setExpanded] = useState(false);
-  const [seekTo, setSeekTo] = useState<{ t: number; n: number } | null>(null);
-  const [now, setNow] = useState(0);
 
-  const src = GUIDE_VIDEO.src.trim();
-  const drive = src ? driveId(src) : null;
-  const chapters = useMemo(
-    () => GUIDE_VIDEO.chapters.filter((c) => c.at !== null).map((c) => ({ at: c.at as number, title: f.t(c.key) })),
-    [f],
-  );
-  const activeIdx = chapters.length ? chapters.reduce((acc, c, i) => (now >= c.at ? i : acc), 0) : -1;
-
-  const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const title = `${f.t('guide.lesson', { n })}. ${f.t(video.key)}`;
+  const open = (m: number) => navigate(href('/yoriqnoma', { v: m }));
 
   const share = async () => {
     const url = window.location.href;
@@ -46,36 +57,17 @@ export function GuidePage() {
     <div className="container guide">
       <div className="guide__main">
         <div className="bounce-in">
-          {!src ? (
-            <div className="yt-player" role="img" aria-label={f.t('guide.soon')}>
-              <div className="yt-soon">
-                <div className="yt-soon__inner">
-                  <span className="yt-soon__logo" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="30" height="30" fill="#fff">
-                      <path d="M8 5v14l11-7z" />
-                    </svg>
-                  </span>
-                  <strong>{f.t('guide.soon')}</strong>
-                  <p>{f.t('guide.soonText')}</p>
-                </div>
-              </div>
-            </div>
-          ) : drive ? (
-            <div className="yt-player">
-              <iframe
-                src={`https://drive.google.com/file/d/${drive}/preview`}
-                title={f.t('guide.title')}
-                allow="autoplay; fullscreen"
-                allowFullScreen
-              />
-            </div>
-          ) : (
-            <YtPlayer src={src} poster={GUIDE_VIDEO.poster} chapters={chapters} seekTo={seekTo} onTime={setNow} />
-          )}
+          <YtPlayer
+            key={video.src}
+            src={video.src}
+            poster={video.poster}
+            autoPlay={autoPlay}
+            onEnded={() => next && window.setTimeout(() => open(next.n), 1200)}
+          />
         </div>
 
         <h1 className="guide__title" tabIndex={-1} data-page-title>
-          {f.t('guide.title')}
+          {title}
         </h1>
 
         <div className="guide__bar">
@@ -110,23 +102,43 @@ export function GuidePage() {
             <button type="button" className="yt-pill" onClick={() => void share()}>
               <Icon name="next" size={18} /> {f.t('guide.share')}
             </button>
+            <a className="yt-pill" href={video.drive} target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true">
+                <path d="M8.5 3h7l6 10.5-3.5 6h-12L2.5 13.5z M8.5 3l6 10.5h7 M15.5 3l-9.5 16.5 M2.5 13.5h12" />
+              </svg>
+              {f.t('guide.openDrive')}
+            </a>
           </div>
         </div>
 
+        <div className="guide__nav">
+          <button type="button" className="yt-pill" disabled={!prev} onClick={() => prev && open(prev.n)}>
+            <Icon name="back" size={18} /> {f.t('guide.prev')}
+          </button>
+          <button type="button" className="yt-pill" disabled={!next} onClick={() => next && open(next.n)}>
+            {f.t('guide.next')} <Icon name="next" size={18} />
+          </button>
+        </div>
+
         <section className="guide__desc glass">
-          <p className="guide__meta">{f.dateLong(GUIDE_VIDEO.published)}</p>
+          <p className="guide__meta">{f.dateLong(GUIDE_PUBLISHED)}</p>
           <p>{f.t('guide.desc')}</p>
           {expanded && (
             <>
               <p className="guide__meta">{f.t('guide.steps')}</p>
               <ol>
-                {GUIDE_VIDEO.chapters.map((c) => (
-                  <li key={c.key}>
-                    {c.at !== null && <strong>{fmt(c.at)} </strong>}
-                    {f.t(c.key)}
+                {GUIDE_VIDEOS.map((v) => (
+                  <li key={v.n}>
+                    <strong>{fmt(v.duration)} </strong>
+                    {f.t(v.key)}
                   </li>
                 ))}
               </ol>
+              <p>
+                <a href={GUIDE_DRIVE_FOLDER} target="_blank" rel="noopener noreferrer">
+                  {f.t('guide.driveFolder')}
+                </a>
+              </p>
             </>
           )}
           <button type="button" className="link" onClick={() => setExpanded((x) => !x)} aria-expanded={expanded}>
@@ -135,27 +147,30 @@ export function GuidePage() {
         </section>
       </div>
 
-      <aside className="chapters glass bounce-in" aria-labelledby="chapters-title">
-        <h2 id="chapters-title">{f.t('guide.upNext')}</h2>
-        {GUIDE_VIDEO.chapters.map((c, i) => {
-          const at = c.at;
-          const idx = at === null ? -1 : chapters.findIndex((x) => x.at === at);
-          return (
-            <button
-              key={c.key}
-              type="button"
-              className={`chapter ${idx !== -1 && idx === activeIdx && now > 0 ? 'is-active' : ''}`}
-              disabled={at === null || !src || !!drive}
-              onClick={() => at !== null && setSeekTo((s) => ({ t: at, n: (s?.n ?? 0) + 1 }))}
-            >
-              <span className="chapter__thumb" aria-hidden="true">
-                {i + 1}
-                {at !== null && <span className="chapter__time">{fmt(at)}</span>}
-              </span>
-              <span className="chapter__title">{f.t(c.key)}</span>
-            </button>
-          );
-        })}
+      <aside className="chapters glass bounce-in" aria-labelledby="playlist-title">
+        <h2 id="playlist-title">
+          {f.t('guide.playlist', { n: GUIDE_VIDEOS.length })}
+          <small>
+            {n} / {GUIDE_VIDEOS.length}
+          </small>
+        </h2>
+        {GUIDE_VIDEOS.map((v) => (
+          <a
+            key={v.n}
+            href={href('/yoriqnoma', { v: v.n })}
+            className={`chapter ${v.n === n ? 'is-active' : ''}`}
+            aria-current={v.n === n ? 'true' : undefined}
+          >
+            <span className="chapter__thumb" aria-hidden="true">
+              <img src={v.thumb} alt="" loading="lazy" width={320} height={180} />
+              <span className="chapter__time">{fmt(v.duration)}</span>
+            </span>
+            <span className="chapter__title">
+              <small>{f.t('guide.lesson', { n: v.n })}</small>
+              {f.t(v.key)}
+            </span>
+          </a>
+        ))}
       </aside>
     </div>
   );

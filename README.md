@@ -34,8 +34,14 @@ npm start          # backend + tayyor sayt bitta serverda → http://localhost:8
   `node -e "const c=require('crypto');const s=c.randomBytes(16);console.log('scrypt\$'+s.toString('hex')+'\$'+c.scryptSync('PAROL',s,64,{N:16384,r:8,p:1}).toString('hex'))"`
 - Server HMAC bilan imzolangan token beradi (7 kun). Imzo kaliti `KADR_SECRET` muhit o‘zgaruvchisidan yoki
   avtomatik yaratilgan `server/.data/secret` faylidan olinadi (git’ga tushmaydi).
-- Bir IP’dan daqiqasiga 10 tadan ortiq urinish bloklanadi.
-- Sayt backend’siz statik hostingda ochilsa (masalan, GitHub Pages), xuddi shu demo hisoblar brauzerda tekshiriladi
+- **Xato urinishlarda blok.** Login yoki parol ketma-ket 5 marta xato kiritilsa, kirish bloklanadi. Har keyingi blok uzunroq:
+  **5 daqiqa → 1 soat → 1 kun → 1 hafta → 1 oy → butunlay**. Blok tugagach yana 5 ta urinish beriladi;
+  to‘g‘ri kirish hisobni nolga qaytaradi. Kirish sahifasida qolgan urinishlar soni va blok tugashiga qolgan vaqt ko‘rinadi.
+  - Backend bilan: IP bo‘yicha hisoblanadi, `server/.data/lockouts.json` da saqlanadi (server qayta ishga tushsa ham yo‘qolmaydi).
+    Blokni qo‘lda ochish: `npm run unlock` (hammasini) yoki `npm run unlock -- <ip>`.
+  - Backend’siz (GitHub Pages): blok brauzerda saqlanadi. Statik saytda buni to‘liq himoya deb bo‘lmaydi:
+    brauzer ma’lumotlarini tozalab, blokni chetlab o‘tish mumkin.
+- Sayt backend’siz statik hostingda ochilsa (masalan, GitHub Pages), xuddi shu hisoblar brauzerda tekshiriladi
   va “Server ishlamayapti — demo rejimida kirildi” degan xabar chiqadi.
 
 ## Imkoniyatlar
@@ -69,14 +75,27 @@ yoki Pro (10% chegirma, reklamasiz, AI Agent) darhol yoqiladi. Demo uchun “Bep
 ## Yo‘riqnoma (video)
 
 **Yo‘riqnoma** bo‘limi YouTube’dagi video sahifasiga o‘xshaydi: o‘z pleyerimiz (qizil progress chizig‘i, ovoz, tezlik,
-to‘liq ekran, YouTube tugmalari k/j/l/f/m), sarlavha, kanal qatori, “Yoqdi”/“Ulashish”, tavsif va bo‘limlar ro‘yxati.
+to‘liq ekran, YouTube tugmalari k/j/l/f/m), sarlavha, kanal qatori, “Yoqdi”/“Ulashish”, tavsif va o‘ngda **7 ta videolik pleylist**.
+Joriy video URL’da (`#/yoriqnoma?v=3`); video tugasa, keyingisi o‘zi ochiladi.
 
-Videoni ulash — `src/data/guide.ts`:
-- `src: 'media/guide.mp4'` — fayl `public/media/` da (tavsiya: shunda o‘z pleyerimiz ishlaydi);
-- yoki Google Drive havolasi — Drive pleyeri ichida ochiladi;
-- `chapters[].at` — har bir bo‘lim boshlanadigan soniya.
+| # | Dars | Davomiyligi |
+|---|------|-------------|
+| 1 | Hisobga kirish va sozlamalar | 0:39 |
+| 2 | Studiya va hududni tanlash | 0:40 |
+| 3 | Vaqtni band qilish | 0:40 |
+| 4 | To‘lov qilish | 0:35 |
+| 5 | Elektron chek va “Bronlarim” | 0:31 |
+| 6 | Obunani faollashtirish | 0:32 |
+| 7 | AI Agent | 0:27 |
 
-Video ulanmaguncha “Video tez orada” ekrani ko‘rinadi.
+- Ovoz: **ElevenLabs** (o‘zbekcha, “Akmal” ovozi, `eleven_v4`), ekranda subtitr bor.
+- Videolar saytda: `public/media/guide/01.mp4 … 07.mp4` (+ muqova `0N.jpg`, pleylist rasmi `0N-sm.jpg`).
+- Asl nusxalar Google Drive’da: <https://drive.google.com/drive/folders/1k8PoGR_gDXMhzX7jbIA9JsLvufVDaHFY>
+  (har bir video sahifasida “Google Drive’da ochish” tugmasi bor). Ro‘yxat — `src/data/guide.ts`.
+
+Videolarni qayta yig‘ish (`scripts/guide-video/`): `capture.py` — sayt skrinshotlari, `script.json` — matn,
+ovoz fayllari `audio/kadr-ovoz-N.mp3` ga qo‘yiladi, so‘ng `python3 render_frames.py && python3 compose.py`
+(ffmpeg, OpenCV, Playwright kerak) → `out/kadr-yoriqnoma-N.mp4`.
 
 ## Suratlar
 

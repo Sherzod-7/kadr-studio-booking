@@ -2,3 +2,7 @@ node_modules
 dist
 *.log
 server/.data
+scripts/guide-video/audio/
+scripts/guide-video/shots/
+scripts/guide-video/frames/
+scripts/guide-video/out/

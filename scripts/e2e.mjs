@@ -1,6 +1,7 @@
 // Brauzerdagi tekshiruvlar: node scripts/e2e.mjs [URL]
 // Oldin: npm run build && npm start (backend + tayyor sayt → http://localhost:8787/).
 // Kompyuterda Google Chrome o‘rnatilgan bo‘lishi kerak.
+import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { mkdir } from 'node:fs/promises';
 
@@ -45,6 +46,8 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
   await page.click('button[type=submit]');
   await page.waitForSelector('.inline-warning');
   check('Noto‘g‘ri parol rad etiladi', (await page.innerText('.inline-warning')).includes('noto‘g‘ri'));
+  check('Qolgan urinishlar soni ko‘rsatiladi', (await page.innerText('.inline-warning')).includes('4 ta urinish'));
+  check('Login sahifasida demo hisoblar yo‘q', (await page.locator('.login__demo').count()) === 0);
   await page.fill('#login-pass', 'Kadr2026!');
   await page.click('button[type=submit]');
   await page.waitForSelector('.hero');
@@ -206,8 +209,27 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
     check('Litsenziya: bepul tarifga qaytish', !/STD|PRO/.test(await page.innerText('.user-chip')));
   }
   await page.goto(`${BASE}#/yoriqnoma`);
-  await page.waitForSelector('.yt-player');
-  check('Yo‘riqnoma: pleyer joyi va 6 ta bo‘lim', (await page.locator('.chapter').count()) === 6);
+  await page.waitForSelector('.yt-player video');
+  check('Yo‘riqnoma: pleylistda 7 ta video', (await page.locator('.chapter').count()) === 7);
+  const dur = await page.$eval('.yt-player video', (v) =>
+    new Promise((res) => (v.readyState >= 1 ? res(v.duration) : v.addEventListener('loadedmetadata', () => res(v.duration), { once: true }))),
+  );
+  check('Yo‘riqnoma: 1-video yuklanadi (davomiylik > 30 s)', dur > 30, String(dur));
+  await page.click('.chapter >> nth=2');
+  const toV3 = await page
+    .waitForFunction(() => document.querySelector('.guide__title')?.textContent?.startsWith('3-dars'), null, { timeout: 5000 })
+    .then(() => true, () => false);
+  check('Yo‘riqnoma: pleylistdan 3-videoga o‘tish', toV3);
+  check('Yo‘riqnoma: Drive havolasi', (await page.getAttribute('a.yt-pill[href*="drive.google.com"]', 'href')).includes('/file/d/'));
+  await page.$eval('.yt-player video', (v) =>
+    new Promise((res) => (v.readyState >= 1 ? res() : v.addEventListener('loadedmetadata', () => res(), { once: true }))).then(() => {
+      v.muted = true;
+      v.currentTime = v.duration - 0.3;
+      return v.play();
+    }),
+  ).catch(() => undefined);
+  await page.waitForFunction(() => location.hash.includes('v=4'), null, { timeout: 8000 }).catch(() => undefined);
+  check('Yo‘riqnoma: video tugagach keyingisi ochiladi', (await page.evaluate(() => location.hash)).includes('v=4'));
   await ctx.close();
 }
 
@@ -229,6 +251,33 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await page.goto(`${BASE}#/yoriqnoma`);
   await page.waitForSelector('.yt-player');
   check(`${w}px: yo‘riqnomada gorizontal skroll yo‘q`, await noHScroll(page));
+  await ctx.close();
+}
+
+// ---------- 7. 5 ta xatodan keyin blok ----------
+{
+  execFileSync(process.execPath, [new URL('../server/unlock.mjs', import.meta.url).pathname]);
+  const { ctx, page } = await newPage(1280, 800);
+  await page.goto(BASE);
+  await page.fill('#login-name', 'sherzod');
+  for (let i = 0; i < 5; i++) {
+    await page.fill('#login-pass', `xato-${i}`);
+    await page.click('button[type=submit]');
+    await page.waitForFunction((n) => document.querySelector('.login__lock') || document.querySelector('.inline-warning')?.textContent?.includes(`${n} ta`), 4 - i);
+  }
+  check('Blok: 5 ta xatodan keyin kirish bloklandi', await page.isVisible('.login__lock'));
+  check('Blok: qolgan vaqt 5 daqiqa atrofida', /[45]:\d\d/.test(await page.innerText('.login__lock-left')));
+  check('Blok: tugma o‘chirilgan', await page.isDisabled('button[type=submit]'));
+  await page.reload();
+  await page.waitForSelector('.login__lock');
+  await page.fill('#login-pass', 'Kadr2026!');
+  check('Blok: sahifa yangilansa ham saqlanadi, to‘g‘ri parol ham o‘tmaydi', await page.isDisabled('button[type=submit]'));
+  const r = await page.evaluate(() => fetch('api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: 'sherzod', password: 'Kadr2026!' }) }).then((x) => x.status));
+  check('Blok: API ham 423 qaytaradi', r === 423, String(r));
+  execFileSync(process.execPath, [new URL('../server/unlock.mjs', import.meta.url).pathname]);
+  await page.reload();
+  await page.waitForTimeout(500);
+  check('Blok: npm run unlock dan keyin ochiladi', !(await page.isVisible('.login__lock')));
   await ctx.close();
 }
 

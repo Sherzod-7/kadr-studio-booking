@@ -1,15 +1,12 @@
-import { useState, type FormEvent } from 'react';
-import { login, type LoginError } from '../auth/auth';
+import { useEffect, useState, type FormEvent } from 'react';
+import { login, loginLockStatus, type LoginResult } from '../auth/auth';
+import { formatLeft } from '../auth/lockout';
 import { SettingsSheet } from '../components/SettingsSheet';
 import { Icon } from '../components/ui/Icon';
 import { toast } from '../components/ui/Toast';
 import { useI18n } from '../i18n';
-import type { StringKey } from '../i18n/strings';
 
-const DEMO = [
-  { login: 'sherzod', password: 'Kadr2026!', plan: 'login.planPro' as StringKey },
-  { login: 'mehmon', password: 'mehmon123', plan: 'login.planFree' as StringKey },
-];
+type Failure = Extract<LoginResult, { ok: false }>;
 
 export function LoginPage() {
   const { t } = useI18n();
@@ -17,13 +14,37 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<LoginError | null>(null);
+  const [error, setError] = useState<Failure | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  // Sahifa ochilganda blok bor-yo‘qligini bilib olamiz (masalan, sahifa yangilangan bo‘lsa).
+  useEffect(() => {
+    let alive = true;
+    void loginLockStatus().then((info) => {
+      if (alive && info.locked) setError({ ok: false, error: 'locked', forever: info.forever, until: info.until });
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const locked = error?.error === 'locked' && (error.forever || (error.until ?? 0) > now);
+  // Blok vaqtida har soniyada qolgan vaqtni yangilaymiz; tugagach xabar o‘zi yo‘qoladi.
+  useEffect(() => {
+    if (error?.error !== 'locked' || error.forever) return;
+    const id = window.setInterval(() => {
+      const n = Date.now();
+      setNow(n);
+      if ((error.until ?? 0) <= n) setError(null);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [error]);
   const [shake, setShake] = useState(0);
   const [settings, setSettings] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || locked) return;
     setBusy(true);
     setError(null);
     const res = await login(loginName, password);
@@ -32,7 +53,8 @@ export function LoginPage() {
       if (res.offline) toast(t('login.offline'));
       return;
     }
-    setError(res.error);
+    setNow(Date.now());
+    setError(res);
     setShake((n) => n + 1);
   }
 
@@ -63,7 +85,7 @@ export function LoginPage() {
               spellCheck={false}
               value={loginName}
               onChange={(e) => setLogin(e.target.value)}
-              aria-invalid={!!error}
+              aria-invalid={error?.error === 'invalid'}
               autoFocus
             />
           </div>
@@ -78,7 +100,7 @@ export function LoginPage() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              aria-invalid={!!error}
+              aria-invalid={error?.error === 'invalid'}
             />
             <button type="button" className="input-icon__btn" onClick={() => setShow((s) => !s)} aria-label={t(show ? 'login.hide' : 'login.show')} aria-pressed={show}>
               <Icon name={show ? 'eyeOff' : 'eye'} size={18} />
@@ -86,13 +108,33 @@ export function LoginPage() {
           </div>
         </div>
 
-        {error && (
+        {error && error.error !== 'locked' && (
           <p className="inline-warning" role="alert">
-            {t(`login.err.${error}`)}
+            {t(`login.err.${error.error}`)}
+            {error.error === 'invalid' && error.attemptsLeft !== null && (
+              <>
+                {' '}
+                {t('login.attemptsLeft', { n: error.attemptsLeft })}
+              </>
+            )}
           </p>
         )}
+        {error?.error === 'locked' && (
+          <div className="login__lock" role="alert">
+            <Icon name="lock" size={22} />
+            <div>
+              <strong>{t(error.forever ? 'login.err.forever' : 'login.err.locked')}</strong>
+              {!error.forever && error.until !== null && (
+                <p className="login__lock-left">
+                  {t('login.lockLeft', { t: formatLeft(error.until - now, (n) => t('login.day', { n })) })}
+                </p>
+              )}
+              {!error.forever && <small>{t('login.lockNext')}</small>}
+            </div>
+          </div>
+        )}
 
-        <button type="submit" className="btn btn--primary btn--block btn--lg" disabled={busy}>
+        <button type="submit" className="btn btn--primary btn--block btn--lg" disabled={busy || locked}>
           {busy ? (
             <>
               <span className="spinner" aria-hidden="true" /> {t('login.checking')}
@@ -102,30 +144,6 @@ export function LoginPage() {
           )}
         </button>
 
-        <details className="login__demo">
-          <summary>{t('login.demoTitle')}</summary>
-          <ul>
-            {DEMO.map((d) => (
-              <li key={d.login}>
-                <span>
-                  <code>{d.login}</code> / <code>{d.password}</code>
-                  <small>{t(d.plan)}</small>
-                </span>
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--sm"
-                  onClick={() => {
-                    setLogin(d.login);
-                    setPassword(d.password);
-                    setError(null);
-                  }}
-                >
-                  {t('login.demoFill')}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </details>
       </form>
       <SettingsSheet open={settings} onClose={() => setSettings(false)} />
     </div>

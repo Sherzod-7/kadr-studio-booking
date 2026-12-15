@@ -1,10 +1,6 @@
 [
   {
     "plan": "pro",
-    "hash": "71ec29fe8399fdbaeccc84695a6e4ac9643d258eb3c958e70073be7d840f019b"
-  },
-  {
-    "plan": "pro",
     "hash": "58a7a660c579c07cafb010375ed86b02310031c4bbfd2fe8edbee5a7e9e3f5f2"
   },
   {
@@ -18,5 +14,9 @@
   {
     "plan": "standard",
     "hash": "6cafa34d70ef529ade2dd1e0473337d52f7a194920ec40df24537537bb736990"
+  },
+  {
+    "plan": "pro",
+    "hash": "fe3412f794cecede4e7b0871b6afeb7bce9fd2e335c8826b39702d51d2eb7eea"
   }
 ]

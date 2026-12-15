@@ -15,6 +15,9 @@ interface Props {
   chapters?: Chapter[];
   seekTo?: { t: number; n: number } | null;
   onTime?: (t: number) => void;
+  /** Sahifa ochilishi bilan ijro etish (pleylistda keyingi videoga o‘tganda). */
+  autoPlay?: boolean;
+  onEnded?: () => void;
 }
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -45,7 +48,7 @@ const Svg = ({ d }: { d: string }) => (
   </svg>
 );
 
-export function YtPlayer({ src, poster, chapters = [], seekTo, onTime }: Props) {
+export function YtPlayer({ src, poster, chapters = [], seekTo, onTime, autoPlay, onEnded }: Props) {
   const f = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -105,6 +108,11 @@ export function YtPlayer({ src, poster, chapters = [], seekTo, onTime }: Props) 
     },
     [poke],
   );
+
+  // Pleylistda keyingi video: brauzer ruxsat bersa, o‘zi boshlanadi (bermasa — katta tugma qoladi).
+  useEffect(() => {
+    if (autoPlay) void v()?.play().catch(() => undefined);
+  }, [autoPlay, src]);
 
   // Tashqaridan (bo‘limlar ro‘yxatidan) vaqtga o‘tish.
   useEffect(() => {
@@ -214,6 +222,7 @@ export function YtPlayer({ src, poster, chapters = [], seekTo, onTime }: Props) 
           setEnded(true);
           setPlaying(false);
           setIdle(false);
+          onEnded?.();
         }}
         onTimeUpdate={(e) => {
           if (!dragging) setTime(e.currentTarget.currentTime);

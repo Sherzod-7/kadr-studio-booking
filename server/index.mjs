@@ -1,5 +1,7 @@
 // Kadr — kichik backend (qo‘shimcha kutubxonalarsiz, faqat Node.js).
 //   • POST /api/auth/login   { login, password } → { token, user }
+//                            401 { attemptsLeft } · 423 { until | forever } — 5 ta xatodan keyin blok
+//   • GET  /api/auth/lock    → { locked, attemptsLeft | until | forever }  (shu IP uchun)
 //   • GET  /api/auth/me      Authorization: Bearer <token> → { user }
 //   • POST /api/auth/logout  → 204
 //   • POST /api/license/activate { code } → { user }   (Bearer token; obunani litsenziya kodi bilan faollashtirish)
@@ -11,7 +13,7 @@
 // Token — HMAC-SHA256 bilan imzolangan qisqa JSON (JWT’ga o‘xshash), 7 kun amal qiladi.
 import { createServer } from 'node:http';
 import { createHash, createHmac, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -94,7 +96,7 @@ function readToken(token) {
   }
 }
 
-// ---------- oddiy cheklov: bir IP’dan 1 daqiqada 10 tadan ortiq urinish yo‘q ----------
+// ---------- oddiy cheklov: bir IP’dan 1 daqiqada 10 tadan ortiq urinish yo‘q (litsenziya uchun) ----------
 const attempts = new Map();
 function tooManyAttempts(ip) {
   const now = Date.now();
@@ -103,6 +105,70 @@ function tooManyAttempts(ip) {
   attempts.set(ip, list);
   return list.length > 10;
 }
+
+// ---------- login’ni bosqichma-bosqich bloklash (src/auth/lockout.ts bilan bir xil qoida) ----------
+// Ketma-ket 5 ta xato → blok: 5 daqiqa → 1 soat → 1 kun → 1 hafta → 1 oy → butunlay.
+// Holat IP bo‘yicha server/.data/lockouts.json da saqlanadi (server qayta ishga tushsa ham yo‘qolmaydi).
+// Blokni qo‘lda ochish: npm run unlock  (yoki npm run unlock -- <ip>) — server ishlab turganda ham.
+const MAX_FAILS = 5;
+const MIN = 60_000;
+const LOCK_STEPS = [5 * MIN, 60 * MIN, 24 * 60 * MIN, 7 * 24 * 60 * MIN, 30 * 24 * 60 * MIN, Infinity];
+const LOCK_FILE = join(ROOT, '.data', 'lockouts.json');
+let lockouts = {};
+let lockMtime = -1;
+// Fayl tashqaridan o‘zgarsa (npm run unlock), server uni qayta o‘qiydi — qayta ishga tushirish shart emas.
+function syncLockouts() {
+  let m = 0;
+  try {
+    m = statSync(LOCK_FILE).mtimeMs;
+  } catch {
+    m = 0;
+  }
+  if (m === lockMtime) return;
+  lockMtime = m;
+  try {
+    lockouts = m ? JSON.parse(readFileSync(LOCK_FILE, 'utf8')) : {};
+  } catch {
+    lockouts = {};
+  }
+}
+function saveLockouts() {
+  mkdirSync(join(ROOT, '.data'), { recursive: true });
+  writeFileSync(LOCK_FILE, JSON.stringify(lockouts, null, 2));
+  lockMtime = statSync(LOCK_FILE).mtimeMs;
+}
+const lockStateOf = (ip) => {
+  syncLockouts();
+  return lockouts[ip] ?? { fails: 0, level: 0, until: 0, forever: false };
+};
+function lockInfo(s, now = Date.now()) {
+  if (s.forever) return { locked: true, forever: true, until: null };
+  if (s.until > now) return { locked: true, forever: false, until: s.until };
+  return { locked: false, attemptsLeft: MAX_FAILS - s.fails };
+}
+function registerFailure(ip) {
+  const now = Date.now();
+  const s = lockStateOf(ip);
+  if (lockInfo(s, now).locked) return lockInfo(s, now);
+  const fails = s.fails + 1;
+  if (fails < MAX_FAILS) {
+    lockouts[ip] = { ...s, fails, until: 0 };
+  } else {
+    const step = LOCK_STEPS[Math.min(s.level, LOCK_STEPS.length - 1)];
+    const forever = step === Infinity;
+    lockouts[ip] = { fails: 0, level: s.level + 1, until: forever ? 0 : now + step, forever };
+    console.warn(`[lockout] ${ip}: ${forever ? 'butunlay' : `${Math.round(step / MIN)} daqiqaga`} bloklandi (${s.level + 1}-marta)`);
+  }
+  saveLockouts();
+  return lockInfo(lockouts[ip], now);
+}
+function clearFailures(ip) {
+  if (lockouts[ip]) {
+    delete lockouts[ip];
+    saveLockouts();
+  }
+}
+const lockedBody = (info) => ({ error: 'locked', forever: info.forever, until: info.until });
 
 // ---------- HTTP yordamchilari ----------
 function send(res, status, body, headers = {}) {
@@ -145,7 +211,8 @@ async function handleApi(req, res, path) {
 
   if (path === '/api/auth/login' && req.method === 'POST') {
     const ip = req.socket.remoteAddress ?? 'unknown';
-    if (tooManyAttempts(ip)) return send(res, 429, { error: 'too-many-attempts' });
+    const before = lockInfo(lockStateOf(ip));
+    if (before.locked) return send(res, 423, lockedBody(before));
     let body;
     try {
       body = await readJson(req);
@@ -157,8 +224,16 @@ async function handleApi(req, res, path) {
     if (!login || !password) return send(res, 400, { error: 'missing-fields' });
     const user = users.find((u) => u.login === login);
     const ok = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
-    if (!user || !ok) return send(res, 401, { error: 'invalid-credentials' });
+    if (!user || !ok) {
+      const info = registerFailure(ip);
+      return info.locked ? send(res, 423, lockedBody(info)) : send(res, 401, { error: 'invalid-credentials', attemptsLeft: info.attemptsLeft });
+    }
+    clearFailures(ip);
     return send(res, 200, { token: issueToken(user), user: publicUser(user) });
+  }
+
+  if (path === '/api/auth/lock' && req.method === 'GET') {
+    return send(res, 200, lockInfo(lockStateOf(req.socket.remoteAddress ?? 'unknown')));
   }
 
   if (path === '/api/auth/me' && req.method === 'GET') {

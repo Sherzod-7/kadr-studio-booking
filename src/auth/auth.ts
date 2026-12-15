@@ -3,6 +3,7 @@
 // brauzerning o‘zida SHA-256 xeshi orqali tekshiriladi va bu foydalanuvchiga aytiladi.
 import { useSyncExternalStore } from 'react';
 import LICENSES from '../data/licenses.json';
+import { EMPTY_LOCK, lockInfo, parseLock, registerFailure, type LockInfo, type LockState } from './lockout';
 
 export type Plan = 'free' | 'standard' | 'pro';
 export interface User {
@@ -16,7 +17,12 @@ interface Session {
   user: User;
   offline: boolean;
 }
-export type LoginError = 'invalid' | 'missing' | 'many' | 'server';
+export type LoginError = 'invalid' | 'missing' | 'locked' | 'server';
+export type LoginResult =
+  | { ok: true; offline: boolean }
+  | { ok: false; error: 'invalid'; attemptsLeft: number | null }
+  | { ok: false; error: 'locked'; forever: boolean; until: number | null }
+  | { ok: false; error: 'missing' | 'server' };
 
 const KEY = 'kadr.session.v1';
 // Nisbiy yo‘l: sayt qaysi papkada ochilsa, API ham o‘sha yerdan so‘raladi (dev’da Vite proxy).
@@ -118,7 +124,47 @@ async function jsonOrNull(res: Response): Promise<unknown> {
   }
 }
 
-export async function login(loginRaw: string, password: string): Promise<{ ok: true; offline: boolean } | { ok: false; error: LoginError }> {
+// Backend’siz rejimda xato urinishlar shu brauzerda sanaladi (backend bo‘lsa — server IP bo‘yicha sanaydi).
+const LOCK_KEY = 'kadr.lockout.v1';
+function readLocalLock(): LockState {
+  try {
+    return parseLock(JSON.parse(window.localStorage.getItem(LOCK_KEY) ?? 'null'));
+  } catch {
+    return { ...EMPTY_LOCK };
+  }
+}
+function writeLocalLock(s: LockState | null) {
+  try {
+    if (s) window.localStorage.setItem(LOCK_KEY, JSON.stringify(s));
+    else window.localStorage.removeItem(LOCK_KEY);
+  } catch {
+    /* xotirada qolmaydi */
+  }
+}
+
+function lockedResult(info: LockInfo): LoginResult {
+  return info.locked
+    ? { ok: false, error: 'locked', forever: info.forever, until: info.until }
+    : { ok: false, error: 'invalid', attemptsLeft: info.attemptsLeft };
+}
+
+/** Kirish sahifasi ochilganda: blok bormi? (server bo‘lsa — serverdan, bo‘lmasa — brauzerdan) */
+export async function loginLockStatus(): Promise<LockInfo> {
+  try {
+    const res = await fetch(`${API}/auth/lock`);
+    const data = (await jsonOrNull(res)) as { locked?: boolean; attemptsLeft?: number; forever?: boolean; until?: number | null } | null;
+    if (res.ok && data && typeof data.locked === 'boolean') {
+      return data.locked
+        ? { locked: true, forever: !!data.forever, until: typeof data.until === 'number' ? data.until : null }
+        : { locked: false, attemptsLeft: typeof data.attemptsLeft === 'number' ? data.attemptsLeft : 5 };
+    }
+  } catch {
+    /* backend yo‘q */
+  }
+  return lockInfo(readLocalLock(), Date.now());
+}
+
+export async function login(loginRaw: string, password: string): Promise<LoginResult> {
   const loginName = loginRaw.trim().toLowerCase();
   if (!loginName || !password) return { ok: false, error: 'missing' };
   let res: Response | null = null;
@@ -131,7 +177,9 @@ export async function login(loginRaw: string, password: string): Promise<{ ok: t
   } catch {
     res = null;
   }
-  const data = res ? ((await jsonOrNull(res)) as { token?: string; user?: unknown; error?: string } | null) : null;
+  const data = res
+    ? ((await jsonOrNull(res)) as { token?: string; user?: unknown; error?: string; attemptsLeft?: number; forever?: boolean; until?: number | null } | null)
+    : null;
 
   if (res && data) {
     if (res.ok && typeof data.token === 'string' && isUser(data.user)) {
@@ -139,15 +187,24 @@ export async function login(loginRaw: string, password: string): Promise<{ ok: t
       set({ token: data.token, user: data.user, offline: false });
       return { ok: true, offline: false };
     }
-    if (res.status === 401) return { ok: false, error: 'invalid' };
-    if (res.status === 429) return { ok: false, error: 'many' };
+    if (res.status === 401) return { ok: false, error: 'invalid', attemptsLeft: typeof data.attemptsLeft === 'number' ? data.attemptsLeft : null };
+    if (res.status === 423) return { ok: false, error: 'locked', forever: !!data.forever, until: typeof data.until === 'number' ? data.until : null };
     if (res.status === 400) return { ok: false, error: 'missing' };
     return { ok: false, error: 'server' };
   }
 
-  // Backend topilmadi — brauzerdagi demo tekshiruv.
+  // Backend topilmadi — brauzerdagi demo tekshiruv (blok ham shu brauzerda hisoblanadi).
+  const now = Date.now();
+  const lock = readLocalLock();
+  const before = lockInfo(lock, now);
+  if (before.locked) return lockedResult(before);
   const user = await offlineLogin(loginName, password);
-  if (!user) return { ok: false, error: 'invalid' };
+  if (!user) {
+    const r = registerFailure(lock, now);
+    writeLocalLock(r.state);
+    return lockedResult(r.info);
+  }
+  writeLocalLock(null);
   verified = true;
   set({ token: 'offline', user, offline: true });
   return { ok: true, offline: true };
@@ -189,7 +246,7 @@ export const PLAN_DISCOUNT: Record<Plan, number> = { free: 0, standard: 5, pro: 
 export type LicenseError = 'format' | 'invalid' | 'already' | 'many' | 'server' | 'auth';
 export type LicenseResult = { ok: true; plan: Plan } | { ok: false; error: LicenseError; plan?: Plan };
 
-/** "kadr pro ulhh aamj" → "KADRPROULHHAAMJ" */
+/** "kadr pro a1b2 c3d4" → "KADRPROA1B2C3D4" */
 export const normalizeLicense = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 /** Yozish davomida ko‘rinish: KADR-PRO-XXXX-XXXX */
