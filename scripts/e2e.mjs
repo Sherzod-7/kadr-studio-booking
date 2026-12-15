@@ -153,7 +153,35 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
   await ctx.close();
 }
 
-// ---------- 4. Telefon kengligi ----------
+// ---------- 4. AI Agent (Pro) ----------
+{
+  const { ctx, page } = await newPage(1366, 900);
+  await login(page);
+  await page.goto(`${BASE}#/ai-agent`);
+  await page.waitForSelector('.preset-btn');
+  check('AI Agent: 6 ta tayyor savol', (await page.locator('.preset-btn').count()) === 6);
+  await page.click('.preset-btn >> nth=1');
+  await page.waitForSelector('.msg__bubble--typing', { timeout: 3000 });
+  check('AI Agent: “yozmoqda…” ko‘rinadi', (await page.innerText('.chat__status')).includes('yozmoqda'));
+  await page.waitForSelector('.msg--bot .msg__links', { timeout: 15_000 });
+  const ans = await page.locator('.msg--bot .msg__bubble').last().innerText();
+  check('AI Agent: bo‘sh vaqt javobi (jonli ma’lumot)', ans.includes('16:00–18:00') || ans.includes('bo‘sh'), ans.slice(0, 60).replace(/\n/g, ' '));
+  const before = await page.locator('.msg--bot').count();
+  await page.fill('.chat__input input', 'Salom, menga yordam bering');
+  await page.press('.chat__input input', 'Enter');
+  await page.waitForTimeout(2500);
+  check('AI Agent: yozilgan xabarga javob yo‘q', (await page.locator('.msg--user').count()) === 2 && (await page.locator('.msg--bot').count()) === before);
+  await page.screenshot({ path: `${SHOTS}/agent.png` });
+  await ctx.close();
+  const { ctx: c2, page: p2 } = await newPage(1366, 900);
+  await login(p2, 'mehmon', 'mehmon123');
+  await p2.goto(`${BASE}#/ai-agent`);
+  await p2.waitForSelector('.agent-locked');
+  check('AI Agent: bepul tarifda yopiq', (await p2.locator('.preset-btn').count()) === 0);
+  await c2.close();
+}
+
+// ---------- 5. Telefon kengligi ----------
 for (const [w, h] of [[360, 740], [390, 844]]) {
   const { ctx, page } = await newPage(w, h, { isMobile: true, hasTouch: true });
   await login(page);
@@ -164,6 +192,10 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await page.goto(`${BASE}#/obunalar`);
   await page.waitForSelector('.plan');
   check(`${w}px: obunalarda gorizontal skroll yo‘q`, await noHScroll(page));
+  await page.goto(`${BASE}#/ai-agent`);
+  await page.waitForSelector('.chat');
+  check(`${w}px: AI Agent’da gorizontal skroll yo‘q`, await noHScroll(page));
+  await page.screenshot({ path: `${SHOTS}/agent-${w}.png` });
   await ctx.close();
 }
 

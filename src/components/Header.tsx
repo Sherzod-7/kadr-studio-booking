@@ -6,7 +6,7 @@ import { toDateTime } from '../lib/dates';
 import { SettingsSheet } from './SettingsSheet';
 import { Icon } from './ui/Icon';
 
-export type Section = 'catalog' | 'bookings' | 'plans' | 'other';
+export type Section = 'catalog' | 'bookings' | 'plans' | 'agent' | 'other';
 
 export function Header({ current }: { current: Section }) {
   const { t } = useI18n();
@@ -31,6 +31,10 @@ export function Header({ current }: { current: Section }) {
             </a>
             <a className="nav-link" href="#/obunalar" aria-current={current === 'plans' ? 'page' : undefined}>
               {t('nav.plans')}
+            </a>
+            <a className="nav-link nav-link--agent" href="#/ai-agent" aria-current={current === 'agent' ? 'page' : undefined}>
+              <Icon name="spark" size={15} />
+              {t('nav.agent')}
             </a>
             <a className="nav-link" href="#/bronlarim" aria-current={current === 'bookings' ? 'page' : undefined}>
               {t('nav.bookings')}

@@ -5,6 +5,7 @@ import { SeasonScene } from './components/season/SeasonScene';
 import { Toaster } from './components/ui/Toast';
 import { useI18n } from './i18n';
 import { matchPath, useLocation } from './lib/router';
+import { AgentPage } from './pages/AgentPage';
 import { BookingsPage } from './pages/BookingsPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { LoginPage } from './pages/LoginPage';
@@ -42,6 +43,9 @@ function Shell() {
   } else if (path === '/bronlarim') {
     page = <BookingsPage />;
     section = 'bookings';
+  } else if (path === '/ai-agent') {
+    page = <AgentPage />;
+    section = 'agent';
   } else if (path === '/obunalar') {
     page = <PlansPage />;
     section = 'plans';
@@ -57,6 +61,7 @@ function Shell() {
     catalog: `Kadr — ${f.t('nav.studios')}`,
     bookings: `${f.t('nav.bookings')} — Kadr`,
     plans: `${f.t('nav.plans')} — Kadr`,
+    agent: `${f.t('nav.agent')} — Kadr`,
     other: `Kadr — ${f.t('brand.tagline')}`,
   };
 
