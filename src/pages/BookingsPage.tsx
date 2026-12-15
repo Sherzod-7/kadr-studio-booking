@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { bookingRepository } from '../booking/repository';
 import type { Booking } from '../booking/rules';
 import { StudioImage } from '../components/StudioImage';
+import { Icon } from '../components/ui/Icon';
 import { getStudio } from '../data/studios';
 import { useMyBookings, useNow } from '../hooks/useBookings';
+import { useI18n } from '../i18n';
 import { toDateTime } from '../lib/dates';
-import { formatDateFriendly, formatPrice, formatRange } from '../lib/format';
 import { href } from '../lib/router';
 
 export function BookingsPage() {
+  const f = useI18n();
   const mine = useMyBookings();
   const now = useNow();
   const [resetDone, setResetDone] = useState(false);
@@ -18,30 +20,33 @@ export function BookingsPage() {
 
   return (
     <div className="container narrow bookings">
-      <h1 tabIndex={-1} data-page-title>
-        Bronlarim
-      </h1>
-      <p className="muted">Bronlar shu brauzerda saqlanadi — sahifani yangilasangiz ham o‘chmaydi.</p>
+      <div className="page-head bounce-in">
+        <h1 tabIndex={-1} data-page-title>
+          {f.t('bookings.title')}
+        </h1>
+        <p className="muted">{f.t('bookings.lead')}</p>
+      </div>
 
       {mine === null ? null : mine.length === 0 ? (
-        <div className="empty">
-          <p className="empty__title">Hozircha bron yo‘q</p>
+        <div className="empty glass bounce-in">
+          <Icon name="calendar" size={36} />
+          <p className="empty__title">{f.t('bookings.empty')}</p>
           <a className="btn btn--primary" href={href('/')}>
-            Studiya tanlash
+            {f.t('bookings.choose')}
           </a>
         </div>
       ) : (
         <>
           <section aria-labelledby="upcoming">
             <h2 id="upcoming" className="section-title">
-              Kelgusi ({upcoming.length})
+              {f.t('bookings.upcoming', { n: upcoming.length })}
             </h2>
             {upcoming.length === 0 ? (
-              <p className="muted">Kelgusi bronlar yo‘q.</p>
+              <p className="muted">{f.t('bookings.noUpcoming')}</p>
             ) : (
               <ul className="booking-list">
-                {upcoming.map((b) => (
-                  <BookingItem key={b.id} booking={b} />
+                {upcoming.map((b, i) => (
+                  <BookingItem key={b.id} booking={b} index={i} />
                 ))}
               </ul>
             )}
@@ -49,11 +54,11 @@ export function BookingsPage() {
           {past.length > 0 && (
             <section aria-labelledby="past">
               <h2 id="past" className="section-title">
-                O‘tgan ({past.length})
+                {f.t('bookings.past', { n: past.length })}
               </h2>
               <ul className="booking-list booking-list--past">
-                {past.map((b) => (
-                  <BookingItem key={b.id} booking={b} past />
+                {past.map((b, i) => (
+                  <BookingItem key={b.id} booking={b} past index={i} />
                 ))}
               </ul>
             </section>
@@ -61,12 +66,9 @@ export function BookingsPage() {
         </>
       )}
 
-      <section className="demo-box" aria-labelledby="demo-title">
-        <h2 id="demo-title">Namoyish uchun</h2>
-        <p>
-          “Yorug‘ Loft” studiyasida ertaga 15:00–16:00 oldindan band qilingan. Qabul va rad etish holatlarini qaytadan
-          sinash uchun o‘z bronlaringizni o‘chirib, boshlang‘ich holatga qayting.
-        </p>
+      <section className="demo-box glass" aria-labelledby="demo-title">
+        <h2 id="demo-title">{f.t('bookings.demoTitle')}</h2>
+        <p>{f.t('bookings.demoText')}</p>
         <div className="demo-box__actions">
           <button
             type="button"
@@ -76,15 +78,15 @@ export function BookingsPage() {
               setResetDone(true);
             }}
           >
-            Demo holatini tiklash
+            {f.t('bookings.reset')}
           </button>
           <a className="btn btn--ghost" href={href('/studiya/yorug-loft')}>
-            Yorug‘ Loft sahifasi
+            {f.t('bookings.loft')}
           </a>
         </div>
         {resetDone && (
           <p className="inline-note" role="status">
-            Tayyor: barcha bronlaringiz o‘chirildi, demo boshlang‘ich holatda.
+            {f.t('bookings.resetDone')}
           </p>
         )}
       </section>
@@ -92,39 +94,45 @@ export function BookingsPage() {
   );
 }
 
-function BookingItem({ booking, past = false }: { booking: Booking; past?: boolean }) {
+function BookingItem({ booking, past = false, index }: { booking: Booking; past?: boolean; index: number }) {
+  const f = useI18n();
   const studio = getStudio(booking.studioId);
   const [confirming, setConfirming] = useState(false);
   return (
-    <li className="booking-item">
-      {studio && <StudioImage image={studio.images[0]} alt="" sizes="96px" className="booking-item__media" />}
+    <li className="booking-item glass bounce-in" style={{ animationDelay: `${Math.min(index, 6) * 60}ms` }}>
+      {studio && <StudioImage image={studio.images[0]} alt="" sizes="112px" className="booking-item__media" />}
       <div className="booking-item__body">
         <a className="booking-item__title" href={href(`/studiya/${booking.studioId}`)}>
           {studio?.name ?? booking.studioId}
         </a>
-        <p>{formatDateFriendly(booking.date)}</p>
+        <p>{f.dateFriendly(booking.date)}</p>
         <p className="booking-item__time">
-          {formatRange(booking.start, booking.end)} · {formatPrice(booking.total)}
+          {f.range(booking.start, booking.end)} · {f.price(booking.total)}
+          {booking.payment && <span className="paid-chip">✓ {f.t('receipt.paid')}</span>}
         </p>
-        {!past && (
-          <div className="booking-item__actions">
-            {confirming ? (
+        <div className="booking-item__actions">
+          {booking.payment && (
+            <a className="btn btn--secondary btn--sm" href={href(`/bron/${booking.id}`)}>
+              {f.t('receipt.view')}
+            </a>
+          )}
+          {!past &&
+            (confirming ? (
               <>
-                <span className="muted">Bekor qilinsinmi?</span>
+                <span className="muted">{f.t('bookings.cancelAsk')}</span>
                 <button type="button" className="btn btn--danger btn--sm" onClick={() => bookingRepository.cancel(booking.id)}>
-                  Ha, bekor qilish
+                  {f.t('bookings.cancelYes')}
                 </button>
                 <button type="button" className="btn btn--ghost btn--sm" onClick={() => setConfirming(false)}>
-                  Yo‘q
+                  {f.t('bookings.cancelNo')}
                 </button>
               </>
             ) : (
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => setConfirming(true)}>
-                Bekor qilish
+                {f.t('bookings.cancel')}
               </button>
-            )}
-          </div>
-        )}
+            ))}
+        </div>
       </div>
     </li>
   );

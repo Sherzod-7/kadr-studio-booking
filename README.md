@@ -1,10 +1,10 @@
-# Kadr — foto va video studiyalarni bron qilish (frontend demo)
+# Kadr — foto va video studiyalarni bron qilish (demo)
 
-Suratga olish, video yozish yoki podkast uchun Toshkentdagi studiyalarni soatbay bron qilish sayti.
-Bu bosqichda faqat frontend: demo ma’lumotlar, bronlar brauzerning `localStorage`’ida saqlanadi.
-Backend, login, to‘lov va admin panel keyingi bosqichda.
+Toshkentdagi foto, video va podkast studiyalarini soatbay bron qilish sayti: login, fasl manzarasi
+ustidagi “liquid glass” dizayn, Toshkent xaritasi, demo to‘lov (Click, bank kartasi, Google Pay) va QR kodli elektron chek.
 
-**Texnologiyalar:** React 19 + TypeScript + Vite, oddiy CSS. Qo‘shimcha UI yoki animatsiya kutubxonasi yo‘q.
+**Texnologiyalar:** React 19 + TypeScript + Vite, oddiy CSS. Xarita — Leaflet (CARTO/OpenStreetMap plitkalari),
+QR — `qrcode`. Backend — qo‘shimcha kutubxonasiz Node.js (`server/index.mjs`).
 
 ## Ishga tushirish
 
@@ -12,23 +12,66 @@ Node.js 20+ kerak.
 
 ```bash
 npm install
-npm run dev        # ishlab chiqish rejimi → http://localhost:5173
+npm run dev        # backend (8787) + sayt → http://localhost:5173
 ```
 
-Production build:
+Production:
 
 ```bash
 npm run build      # dist/ papkasiga
-npm run preview    # build’ni ko‘rish → http://localhost:4173
+npm start          # backend + tayyor sayt bitta serverda → http://localhost:8787
 ```
 
-`dist/` papkasi istalgan statik hostingga (yoki oddiy papkaga) qo‘yilsa ishlaydi: yo‘llar nisbiy, marshrutlash hash orqali (`#/studiya/...`).
+## Kirish (login)
+
+| Login     | Parol       | Tarif                         |
+| --------- | ----------- | ----------------------------- |
+| `sherzod` | `Kadr2026!` | Pro — 10% chegirma, reklamasiz |
+| `mehmon`  | `mehmon123` | Bepul — reklama ko‘rsatiladi   |
+
+- Parollar `server/users.json` da **scrypt xeshi** ko‘rinishida saqlanadi (ochiq parol yo‘q).
+  Yangi foydalanuvchi qo‘shish uchun xeshni shunday olish mumkin:
+  `node -e "const c=require('crypto');const s=c.randomBytes(16);console.log('scrypt\$'+s.toString('hex')+'\$'+c.scryptSync('PAROL',s,64,{N:16384,r:8,p:1}).toString('hex'))"`
+- Server HMAC bilan imzolangan token beradi (7 kun). Imzo kaliti `KADR_SECRET` muhit o‘zgaruvchisidan yoki
+  avtomatik yaratilgan `server/.data/secret` faylidan olinadi (git’ga tushmaydi).
+- Bir IP’dan daqiqasiga 10 tadan ortiq urinish bloklanadi.
+- Sayt backend’siz statik hostingda ochilsa (masalan, GitHub Pages), xuddi shu demo hisoblar brauzerda tekshiriladi
+  va “Server ishlamayapti — demo rejimida kirildi” degan xabar chiqadi.
+
+## Imkoniyatlar
+
+- **Sozlamalar** (yuqoridagi ⚙): til — o‘zbek, ingliz, rus; sayt rejimi — kunduzgi/tungi; fasl — bahor, yoz, kuz, qish.
+  Fasl tanlanganda orqa fon manzarasi almashadi va effekt chiqadi: qishda **qor yog‘adi**, kuzda **sariq barglar to‘kiladi**,
+  bahorda **pushti sakura gulbarglari** uchadi, yozda oddiy. Aksent rang ham faslga moslashadi. Effektlarni o‘chirish mumkin.
+- **Liquid glass** panellar va **bounce** (overshoot) animatsiyalar; `prefers-reduced-motion` yoqilsa harakat o‘chadi.
+- **Toshkent xaritasi**: 12 tuman belgisi (ichida studiyalar soni). Tuman bosilsa — tanlanadi, xarita yaqinlashadi
+  va o‘sha hududdagi studiyalar ko‘rsatiladi. Xarita yonida xuddi shu tanlov tugmalar ko‘rinishida ham bor (klaviatura uchun).
+- **Bron → to‘lov → chek**: “Bron qilish” → ism, familiya, telefon → “Keyingisi” → to‘lov usuli:
+  1. **Click** — telefon raqam va SMS kod (demo: istalgan 6 raqam);
+  2. **Bank kartasi** — 16 raqam va amal qilish muddati (OO/YY), karta turi (Uzcard, Humo, Visa, Mastercard) aniqlanadi;
+  3. **Google Pay** — to‘lov oynasi.
+  To‘lovdan keyin **elektron chek**: chek raqami, tranzaksiya ID, chegirma, jami summa va **QR kod**. Chekni chop etish mumkin.
+  To‘lov **demo**: pul yechilmaydi, karta ma’lumotlari hech qayerga yuborilmaydi (bronga faqat oxirgi 4 raqam yoziladi).
+- **Obunalar**: Standard (reklamasiz, har xaridga 5% chegirma) va Pro (reklamasiz, 10% chegirma, AI yordamchi).
+  Obunani sotib olish o‘chirilgan — faqat namoyish. Chegirma hisob tarifiga qarab avtomatik qo‘llanadi.
+
+## Suratlar
+
+Studiya suratlari va to‘rt fasl manzarasi **Higgsfield**’da (GPT Image) yaratilgan; ro‘yxat — `scripts/higgsfield-images.json`.
+
+```bash
+npm run images     # suratlarni yuklab olib public/media/ ga WebP qilib siqadi (tavsiya etiladi)
+```
+
+Bu buyruq ishga tushirilmaguncha sayt suratlarni to‘g‘ridan-to‘g‘ri Higgsfield CDN’idan oladi (fon suratlari katta PNG —
+yuklab olib siqish sahifani ancha tezlashtiradi). Surat yuklanmasa, loyiha ichidagi chizma (`public/studios/`) ko‘rsatiladi.
 
 ### Tekshiruvlar
 
 ```bash
-npm test           # bron qoidasining birlik testlari (Vitest)
-npm run e2e        # brauzerdagi tekshiruvlar; avval `npm run build && npm run preview`, Google Chrome kerak
+npm test           # bron qoidasi va to‘lov formasi birlik testlari (Vitest)
+npm run build && npm start   # keyin boshqa oynada:
+npm run e2e        # brauzerdagi tekshiruvlar (Google Chrome kerak): login, xarita, sozlamalar, 3 xil to‘lov, chek, mobil
 ```
 
 ## Bron holatlarini sinash (universitet namoyishi uchun)
@@ -41,11 +84,11 @@ Ikkala holat bir-biriga ta’sir qilmasligi uchun har biridan oldin boshlang‘i
 
 ### 1-holat — bron tasdiqlanadi
 
-1. Bosh sahifada **Yorug‘ Loft** kartasini bosing.
+1. `mehmon` / `mehmon123` bilan kiring (chegirmasiz — narxlar quyidagidek chiqadi). Bosh sahifada **Yorug‘ Loft** kartasini bosing.
 2. Telefonda **“Vaqt tanlash”** tugmasini bosing (kompyuterda panel o‘ngda turadi).
 3. Sana: **Ertaga**. Vaqtlar ichida **14:00 — “Bo‘sh”**, **15:00 — “✕ Band”** ekanini ko‘ring.
 4. **14:00** ni, davomiylik **1 soat** ni tanlang. Xulosa: `14:00–15:00 · 180 000 so‘m`.
-5. **“Bron qilish”** → **“Bron tasdiqlandi”** ekrani: studiya, sana, vaqt, jami narx.
+5. **“Bron qilish”** → ism, familiya, telefon → **“Keyingisi”** → to‘lov usulini tanlab to‘lang → **elektron chek** (QR kod bilan).
 6. **“Bronlarimga o‘tish”** → bron ro‘yxatda. Sahifani yangilang (F5) — bron joyida qoladi.
 
 ### 2-holat — bron rad etiladi va bo‘sh vaqt taklif qilinadi
@@ -55,7 +98,7 @@ Ikkala holat bir-biriga ta’sir qilmasligi uchun har biridan oldin boshlang‘i
 3. **“Bron qilish”** → qizil xabar: *“Bron rad etildi: bu vaqt band. Siz tanlagan 14:00–16:00 vaqti band oraliq bilan kesishadi: 15:00–16:00 allaqachon bron qilingan.”*
 4. Pastda 2 soatlik eng yaqin bo‘sh vaqtlar: **13:00–15:00 (Eng yaqin)** va **16:00–18:00**.
 5. **13:00–15:00** ni bosing → studiya, sana (Ertaga) va davomiylik (2 soat) saqlanadi, faqat boshlanish vaqti o‘zgaradi.
-6. **“Bron qilish”** → bron tasdiqlanadi.
+6. **“Bron qilish”** → ma’lumotlar va to‘lov → chek.
 
 ### Qo‘shimcha holatlar
 
@@ -76,24 +119,34 @@ Ikkala holat bir-biriga ta’sir qilmasligi uchun har biridan oldin boshlang‘i
 ## Tuzilma
 
 ```
+server/
+  index.mjs                 backend: login API + dist/ ni berish
+  users.json                demo foydalanuvchilar (scrypt xesh)
 src/
+  auth/auth.ts              login holati (backend + statik hosting uchun zaxira)
+  i18n/                     uz / en / ru matnlar va formatlash
+  settings/store.ts         til, rejim, fasl sozlamalari
   data/
-    studios.ts              studiya ma’lumotlari (demo)
+    studios.ts              studiyalar (3 tilda), tumanlar va koordinatalar
+    media.generated.ts      Higgsfield suratlari manifesti (npm run images)
     demoBookings.ts         boshqa mijozlarning namunaviy bronlari
-    images.generated.ts     surat manifesti (rang, xira oldindan ko‘rinish)
+    images.generated.ts     zaxira chizmalar manifesti
   booking/
     rules.ts                bron qoidasi (sof funksiyalar) + rules.test.ts
     messages.ts             qoida kodlari → o‘zbekcha xabarlar
     repository.ts           saqlash qatlami: BookingRepository interfeysi + localStorage
-  components/               Header, StudioCard, Filters, Gallery, StudioImage, booking/*
-  pages/                    Katalog, Studiya, Tasdiq, Bronlarim
+  components/               Header, StudioCard, Gallery, SettingsSheet, season/, map/, checkout/, booking/*, ui/
+  pages/                    Login, Katalog, Studiya, Chek, Bronlarim, Obunalar
   lib/                      sana/narx formatlash, hash-router
   hooks/                    bronlar va joriy vaqt
 scripts/
-  scene-kit.mjs, scenes.mjs studiya interyer suratlarini chizish (SVG)
-  generate-images.mjs       SVG → WebP 480/800/1200 px (`npm run images`)
+  higgsfield-images.json    Higgsfield’da yaratilgan suratlar ro‘yxati
+  fetch-images.mjs          suratlarni yuklab olish va WebP’ga siqish (`npm run images`)
+  scene-kit.mjs, scenes.mjs zaxira interyer chizmalari (SVG)
+  generate-images.mjs       zaxira chizmalar → WebP
+  dev.mjs                   backend + Vite’ni birga ishga tushirish
   e2e.mjs                   brauzerdagi tekshiruvlar
-public/studios/             tayyor WebP suratlar
+public/studios/             zaxira WebP chizmalar
 ```
 
 ### Backend ulash
@@ -110,15 +163,6 @@ UI faqat `bookingRepository` (`src/booking/repository.ts`) bilan ishlaydi. Backe
 
 Server ham xuddi shu qoidani tekshirishi kerak (kesishish → `409` va takliflar). Studiyalar ro‘yxati
 `src/data/studios.ts`dan API’ga ko‘chiriladi.
-
-## Suratlar
-
-Studiya suratlari loyiha ichida: `scripts/scenes.mjs` interyerlarni SVG ko‘rinishida chizadi, `sharp`
-ularni 480, 800 va 1200 px kenglikdagi WebP’ga aylantiradi (18 ta surat, jami ~600 KB).
-Brauzer ekran kengligiga mos o‘lchamni `srcset` orqali tanlaydi. Har bir surat uchun 4:3 joy oldindan
-ajratiladi, surat kelguncha asosiy rang va 16 px xira nusxa ko‘rinadi. Birinchi ikkita karta va studiya
-sahifasidagi asosiy surat darhol, qolganlari `loading="lazy"` bilan yuklanadi.
-Haqiqiy fotosuratlar tayyor bo‘lsa, ularni xuddi shu nomlar bilan `public/studios/` ga qo‘yish kifoya.
 
 ## Moslashuvchanlik va qulaylik
 

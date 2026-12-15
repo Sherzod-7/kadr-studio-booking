@@ -8,12 +8,37 @@ export interface TimeRange {
   end: number;
 }
 
+export type PaymentMethod = 'click' | 'card' | 'gpay';
+
+export interface Customer {
+  firstName: string;
+  lastName: string;
+  phone: string;
+}
+
+/** Demo to‘lov ma’lumotlari (haqiqiy pul yechilmaydi). */
+export interface Payment {
+  method: PaymentMethod;
+  /** Karta yoki telefonning yashirilgan ko‘rinishi: "8600 •••• •••• 1234". */
+  masked: string;
+  txnId: string;
+  receiptNo: string;
+  subtotal: number;
+  discountPercent: number;
+  discount: number;
+  plan: string;
+  total: number;
+  paidAt: string;
+}
+
 export interface Booking extends TimeRange {
   id: string;
   studioId: string;
   date: ISODate;
   total: number;
   createdAt: string;
+  customer?: Customer;
+  payment?: Payment;
 }
 
 export interface BookingRequest {
@@ -59,8 +84,6 @@ export function findConflicts(
 }
 
 /** Kesishishdan tashqari tekshiruvlar: davomiylik, o‘tgan vaqt, ish vaqti. */
-  
-   
 export function validateRequest(req: BookingRequest, studio: StudioHours, now: Date): InvalidCode | null {
   if (!(ALLOWED_DURATIONS as readonly number[]).includes(req.durationHours)) return 'invalid-duration';
   const range = toRange(req.start, req.durationHours);
@@ -145,7 +168,7 @@ export function slotState(
   existing: Booking[],
   now: Date,
 ): SlotState {
-    if (start < studio.openHour * 60) return 'closed';
+  if (start < studio.openHour * 60) return 'closed';
   if (toDateTime(date, start).getTime() <= now.getTime()) return 'past';
   if (start + SLOT_STEP_MINUTES > studio.closeHour * 60) return 'closed';
   const range = { start, end: start + SLOT_STEP_MINUTES };

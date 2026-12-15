@@ -1,30 +1,39 @@
-import { STUDIO_TYPE_LABELS, type Studio } from '../data/studios';
-import { formatPrice } from '../lib/format';
+import { districtName, type Studio } from '../data/studios';
+import { useI18n } from '../i18n';
 import { href } from '../lib/router';
+import { Icon } from './ui/Icon';
 import { StudioImage } from './StudioImage';
 import { TypeTag } from './TypeTag';
 
-export function StudioCard({ studio, priority }: { studio: Studio; priority: boolean }) {
+export function StudioCard({ studio, priority, index }: { studio: Studio; priority: boolean; index: number }) {
+  const f = useI18n();
   return (
-    <li className="card">
+    <li className="card glass bounce-in" style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}>
       <a className="card__link" href={href(`/studiya/${studio.id}`)}>
-        <StudioImage
-          image={studio.images[0]}
-          alt={`${studio.name} — ${STUDIO_TYPE_LABELS[studio.type].toLowerCase()} interyeri`}
-          priority={priority}
-          sizes="(min-width: 1100px) 360px, (min-width: 700px) 50vw, 100vw"
-          className="card__media"
-        />
+        <div className="card__media-wrap">
+          <StudioImage
+            image={studio.images[0]}
+            alt={`${studio.name} — ${f.t(`type.${studio.type}`)}`}
+            priority={priority}
+            sizes="(min-width: 1100px) 380px, (min-width: 700px) 50vw, 100vw"
+            className="card__media"
+          />
+          <span className="card__price glass-chip">
+            <strong>{f.price(studio.pricePerHour)}</strong> {f.t('common.perHour')}
+          </span>
+        </div>
         <div className="card__body">
           <div className="card__meta">
             <TypeTag type={studio.type} />
-            <span className="card__district">{studio.district}</span>
+            <span className="card__district">
+              <Icon name="pin" size={14} /> {districtName(studio.districtId, f.lang)}
+            </span>
           </div>
           <h2 className="card__title">{studio.name}</h2>
-          <p className="card__highlight">{studio.highlight}</p>
-          <p className="price">
-            <strong>{formatPrice(studio.pricePerHour)}</strong> <span>/ soat</span>
-          </p>
+          <p className="card__highlight">{studio.highlight[f.lang]}</p>
+          <span className="card__cta" aria-hidden="true">
+            {f.t('catalog.open')} <Icon name="next" size={16} />
+          </span>
         </div>
       </a>
     </li>

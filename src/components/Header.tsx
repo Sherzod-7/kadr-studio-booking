@@ -1,28 +1,68 @@
+import { useState } from 'react';
+import { logout, useSession } from '../auth/auth';
 import { useMyBookings, useNow } from '../hooks/useBookings';
+import { useI18n } from '../i18n';
 import { toDateTime } from '../lib/dates';
+import { SettingsSheet } from './SettingsSheet';
+import { Icon } from './ui/Icon';
 
-export function Header({ current }: { current: 'catalog' | 'bookings' | 'other' }) {
+export type Section = 'catalog' | 'bookings' | 'plans' | 'other';
+
+export function Header({ current }: { current: Section }) {
+  const { t } = useI18n();
+  const session = useSession();
   const mine = useMyBookings();
   const now = useNow(60_000);
+  const [settings, setSettings] = useState(false);
   const upcoming = mine?.filter((b) => toDateTime(b.date, b.end) > now).length ?? 0;
+  const user = session?.user;
+
   return (
     <header className="site-header">
       <div className="container site-header__inner">
-        <a className="logo" href="#/" aria-label="Kadr — bosh sahifa" aria-current={current === 'catalog' ? 'page' : undefined}>
-          <span className="logo__mark" aria-hidden="true" />
-          Kadr
-        </a>
-        <nav aria-label="Asosiy">
-          <a className="nav-link" href="#/bronlarim" aria-current={current === 'bookings' ? 'page' : undefined}>
-            Bronlarim
-            {upcoming > 0 && (
-              <span className="badge" aria-label={`${upcoming} ta faol bron`}>
-                {upcoming}
-              </span>
-            )}
+        <nav className="nav-pill glass" aria-label={t('nav.main')}>
+          <a className="logo" href="#/" aria-current={current === 'catalog' ? 'page' : undefined}>
+            <span className="logo__mark" aria-hidden="true" />
+            <span className="logo__text">Kadr</span>
           </a>
+          <div className="nav-pill__links">
+            <a className="nav-link" href="#/" aria-current={current === 'catalog' ? 'page' : undefined}>
+              {t('nav.studios')}
+            </a>
+            <a className="nav-link" href="#/obunalar" aria-current={current === 'plans' ? 'page' : undefined}>
+              {t('nav.plans')}
+            </a>
+            <a className="nav-link" href="#/bronlarim" aria-current={current === 'bookings' ? 'page' : undefined}>
+              {t('nav.bookings')}
+              {upcoming > 0 && (
+                <span className="badge" aria-label={t('nav.activeBookings', { n: upcoming })}>
+                  {upcoming}
+                </span>
+              )}
+            </a>
+          </div>
         </nav>
+        <div className="header-tools glass">
+          <button type="button" className="icon-btn" onClick={() => setSettings(true)} aria-label={t('nav.settings')} title={t('nav.settings')}>
+            <Icon name="gear" />
+          </button>
+          {user && (
+            <>
+              <span className={`user-chip ${user.plan === 'pro' ? 'user-chip--pro' : ''}`} title={user.login}>
+                <span className="user-chip__avatar" aria-hidden="true">
+                  {user.name.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="user-chip__name">{user.name}</span>
+                {user.plan !== 'free' && <span className="user-chip__plan">{user.plan === 'pro' ? 'PRO' : 'STD'}</span>}
+              </span>
+              <button type="button" className="icon-btn" onClick={() => void logout()} aria-label={t('nav.logout')} title={t('nav.logout')}>
+                <Icon name="logout" />
+              </button>
+            </>
+          )}
+        </div>
       </div>
+      <SettingsSheet open={settings} onClose={() => setSettings(false)} />
     </header>
   );
 }

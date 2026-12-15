@@ -1,0 +1,16 @@
+[
+  {
+    "id": "u1",
+    "login": "sherzod",
+    "name": "Sherzod",
+    "plan": "pro",
+    "passwordHash": "scrypt$442e8a09bfbc6ad441a902e63c43338a$f0a4ab9bebb8adff7790ee86a6f0af9e723879c783f5ee69b62701dfb879f06ef74184eb95741e6fc86c4545e134622c9b0920ccc7584aec8cad6e9265f2c41e"
+  },
+  {
+    "id": "u2",
+    "login": "mehmon",
+    "name": "Mehmon",
+    "plan": "free",
+    "passwordHash": "scrypt$b925b2641e27f135acf11d58bae1800b$65ca41ae668d38b72691fee8f07513a2ab8f54176bb640959061cabcb831bcf3bf41e97ec1b939094542bff4217ef2610b8ff3909a14c2821b8e0cacd87bc206"
+  }
+]

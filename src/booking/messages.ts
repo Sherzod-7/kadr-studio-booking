@@ -1,22 +1,19 @@
-// Qoida kodlarini foydalanuvchiga tushunarli o‘zbekcha matnga aylantirish.
-import { formatRange, formatTime } from '../lib/format';
+// Qoida kodlarini foydalanuvchiga tushunarli matnga aylantirish (joriy tilda).
+import type { Formatters } from '../i18n';
 import type { InvalidCode, StudioHours, TimeRange } from './rules';
 
-export function invalidMessage(code: InvalidCode, studio: StudioHours, range: TimeRange): string {
+export function invalidMessage(f: Formatters, code: InvalidCode, studio: StudioHours, range: TimeRange): string {
   switch (code) {
     case 'past':
-      return `${formatTime(range.start)} allaqachon o‘tib ketgan. Keyingi bo‘sh vaqtni tanlang.`;
+      return f.t('booking.inv.past', { time: f.time(range.start) });
     case 'before-open':
-      return `Studiya ${formatTime(studio.openHour * 60)} da ochiladi.`;
+      return f.t('booking.inv.beforeOpen', { time: f.time(studio.openHour * 60) });
     case 'after-close': {
       const maxHours = Math.max(0, studio.closeHour - range.start / 60);
-      const hint =
-        maxHours >= 1
-          ? ` ${formatTime(range.start)} dan ko‘pi bilan ${maxHours} soat bron qilish mumkin.`
-          : '';
-      return `${formatRange(range.start, range.end)} studiya yopilish vaqtidan (${formatTime(studio.closeHour * 60)}) oshib ketadi.${hint}`;
+      const base = f.t('booking.inv.afterClose', { range: f.range(range.start, range.end), time: f.time(studio.closeHour * 60) });
+      return maxHours >= 1 ? `${base} ${f.t('booking.inv.afterCloseHint', { time: f.time(range.start), n: maxHours })}` : base;
     }
     case 'invalid-duration':
-      return 'Davomiylik 1, 2 yoki 3 soat bo‘lishi kerak.';
+      return f.t('booking.inv.duration');
   }
 }

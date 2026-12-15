@@ -1,14 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { BookingPanel } from '../components/booking/BookingPanel';
 import { Gallery } from '../components/Gallery';
 import { TypeTag } from '../components/TypeTag';
-import { getStudio } from '../data/studios';
+import { Icon } from '../components/ui/Icon';
+import { districtName, getStudio } from '../data/studios';
 import { prefersReducedMotion } from '../hooks/useBookings';
-import { formatPrice } from '../lib/format';
+import { useI18n } from '../i18n';
 import { NotFoundPage } from './NotFoundPage';
 
+const TashkentMap = lazy(() => import('../components/map/TashkentMap'));
+
 export function StudioPage({ id }: { id: string }) {
+  const f = useI18n();
   const studio = getStudio(id);
+  const single = useMemo(() => (studio ? [studio] : []), [studio]);
   const panelRef = useRef<HTMLDivElement>(null);
   const [panelVisible, setPanelVisible] = useState(false);
 
@@ -21,73 +26,83 @@ export function StudioPage({ id }: { id: string }) {
     return () => io.disconnect();
   }, [id]);
 
-  if (!studio) return <NotFoundPage text="Bunday studiya topilmadi." />;
+  if (!studio) return <NotFoundPage text={f.t('studio.notFound')} />;
 
   const goToBooking = () => {
     const target = document.getElementById('bron');
     target?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
     target?.focus({ preventScroll: true });
   };
+  const district = districtName(studio.districtId, f.lang);
 
   return (
     <div className="container studio">
-      <a className="back-link" href="#/">
-        <span aria-hidden="true">←</span> Katalog
+      <a className="back-link glass-chip" href="#/">
+        <Icon name="back" size={16} /> {f.t('studio.back')}
       </a>
       <div className="studio__layout">
         <div className="studio__main">
-          <Gallery studio={studio} />
-          <div className="studio__head">
+          <div className="bounce-in">
+            <Gallery studio={studio} />
+          </div>
+          <div className="studio__head glass bounce-in">
             <div className="studio__meta">
               <TypeTag type={studio.type} />
-              <span>{studio.district}</span>
+              <span>
+                <Icon name="pin" size={14} /> {district}
+              </span>
             </div>
             <h1 tabIndex={-1} data-page-title>
               {studio.name}
             </h1>
             <p className="price price--lg">
-              <strong>{formatPrice(studio.pricePerHour)}</strong> <span>/ soat</span>
+              <strong>{f.price(studio.pricePerHour)}</strong> <span>{f.t('common.perHour')}</span>
             </p>
             <button type="button" className="btn btn--primary btn--block studio__cta" onClick={goToBooking}>
-              Vaqt tanlash
+              {f.t('studio.choose')}
             </button>
           </div>
 
-          <section className="info-block" aria-labelledby="about">
-            <h2 id="about">Studiya haqida</h2>
-            <p>{studio.description}</p>
+          <section className="info-block glass bounce-in" aria-labelledby="about">
+            <h2 id="about">{f.t('studio.about')}</h2>
+            <p>{studio.description[f.lang]}</p>
             <dl className="facts">
               <div>
-                <dt>Maydon</dt>
+                <dt><Icon name="area" size={16} /> {f.t('studio.area')}</dt>
                 <dd>{studio.area} m²</dd>
               </div>
               <div>
-                <dt>Sig‘imi</dt>
-                <dd>{studio.capacity} kishigacha</dd>
+                <dt><Icon name="users" size={16} /> {f.t('studio.capacity')}</dt>
+                <dd>{f.t('studio.capacityValue', { n: studio.capacity })}</dd>
               </div>
               <div>
-                <dt>Asosiy xususiyat</dt>
-                <dd>{studio.highlight}</dd>
+                <dt><Icon name="spark" size={16} /> {f.t('studio.highlight')}</dt>
+                <dd>{studio.highlight[f.lang]}</dd>
               </div>
             </dl>
           </section>
 
-          <section className="info-block" aria-labelledby="equipment">
-            <h2 id="equipment">Jihozlar</h2>
+          <section className="info-block glass bounce-in" aria-labelledby="equipment">
+            <h2 id="equipment">{f.t('studio.equipment')}</h2>
             <ul className="equipment">
-              {studio.equipment.map((e) => (
-                <li key={e}>{e}</li>
+              {studio.equipment[f.lang].map((e) => (
+                <li key={e}>
+                  <Icon name="check" size={16} /> {e}
+                </li>
               ))}
             </ul>
           </section>
 
-          <section className="info-block" aria-labelledby="address">
-            <h2 id="address">Manzil</h2>
+          <section className="info-block glass bounce-in" aria-labelledby="address">
+            <h2 id="address">{f.t('studio.address')}</h2>
             <p>
-              Toshkent, {studio.district} tumani
+              {f.t('studio.city', { district })}
               <br />
-              {studio.address}
+              {studio.address[f.lang]}
             </p>
+            <Suspense fallback={<div className="tmap tmap--single tmap--loading">{f.t('common.loading')}</div>}>
+              <TashkentMap mode="single" studios={single} label={f.t('studio.address')} />
+            </Suspense>
           </section>
         </div>
 
@@ -96,12 +111,12 @@ export function StudioPage({ id }: { id: string }) {
         </aside>
       </div>
 
-      <div className={`sticky-cta ${panelVisible ? 'is-hidden' : ''}`} aria-hidden={panelVisible}>
+      <div className={`sticky-cta glass ${panelVisible ? 'is-hidden' : ''}`} aria-hidden={panelVisible}>
         <p className="price">
-          <strong>{formatPrice(studio.pricePerHour)}</strong> <span>/ soat</span>
+          <strong>{f.price(studio.pricePerHour)}</strong> <span>{f.t('common.perHour')}</span>
         </p>
         <button type="button" className="btn btn--primary" onClick={goToBooking} tabIndex={panelVisible ? -1 : 0}>
-          Vaqt tanlash
+          {f.t('studio.choose')}
         </button>
       </div>
     </div>

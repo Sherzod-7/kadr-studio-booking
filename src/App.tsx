@@ -1,23 +1,40 @@
 import { useEffect, useRef } from 'react';
-import { Header } from './components/Header';
+import { useSession, verifySession } from './auth/auth';
+import { Header, type Section } from './components/Header';
+import { SeasonScene } from './components/season/SeasonScene';
+import { Toaster } from './components/ui/Toast';
+import { useI18n } from './i18n';
+import { matchPath, useLocation } from './lib/router';
 import { BookingsPage } from './pages/BookingsPage';
 import { CatalogPage } from './pages/CatalogPage';
-import { ConfirmationPage } from './pages/ConfirmationPage';
+import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { PlansPage } from './pages/PlansPage';
+import { ReceiptPage } from './pages/ReceiptPage';
 import { StudioPage } from './pages/StudioPage';
-import { matchPath, useLocation } from './lib/router';
-
-const TITLES: Record<string, string> = {
-  catalog: 'Kadr — studiya toping',
-  bookings: 'Bronlarim — Kadr',
-};
 
 export function App() {
+  const session = useSession();
+  useEffect(() => {
+    void verifySession();
+  }, []);
+
+  return (
+    <>
+      <SeasonScene />
+      {session ? <Shell /> : <LoginPage />}
+      <Toaster />
+    </>
+  );
+}
+
+function Shell() {
   const { path } = useLocation();
+  const f = useI18n();
   const first = useRef(true);
 
   let page: React.ReactNode;
-  let section: 'catalog' | 'bookings' | 'other' = 'other';
+  let section: Section = 'other';
   let p: Record<string, string> | null;
   if (path === '/') {
     page = <CatalogPage />;
@@ -25,17 +42,30 @@ export function App() {
   } else if (path === '/bronlarim') {
     page = <BookingsPage />;
     section = 'bookings';
+  } else if (path === '/obunalar') {
+    page = <PlansPage />;
+    section = 'plans';
   } else if ((p = matchPath('/studiya/:id', path))) {
-    page = <StudioPage id={p.id} />;
+    page = <StudioPage key={p.id} id={p.id} />;
   } else if ((p = matchPath('/bron/:id', path))) {
-    page = <ConfirmationPage id={p.id} />;
+    page = <ReceiptPage key={p.id} id={p.id} />;
   } else {
     page = <NotFoundPage />;
   }
 
+  const titles: Record<Section, string> = {
+    catalog: `Kadr — ${f.t('nav.studios')}`,
+    bookings: `${f.t('nav.bookings')} — Kadr`,
+    plans: `${f.t('nav.plans')} — Kadr`,
+    other: `Kadr — ${f.t('brand.tagline')}`,
+  };
+
+  useEffect(() => {
+    document.title = titles[section];
+  });
+
   // Sahifa almashganda: tepaga qaytish va fokusni sarlavhaga o‘tkazish (klaviatura va ekran o‘quvchilar uchun).
   useEffect(() => {
-    document.title = TITLES[section] ?? 'Kadr — studiya bron qilish';
     if (first.current) {
       first.current = false;
       return;
@@ -45,20 +75,27 @@ export function App() {
       document.querySelector<HTMLElement>('[data-page-title]')?.focus({ preventScroll: true });
     }, 0);
     return () => window.clearTimeout(t);
-  }, [path, section]);
+  }, [path]);
 
   return (
     <>
-      <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>
-        Asosiy qismga o‘tish
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById('main')?.focus();
+        }}
+      >
+        {f.t('skip')}
       </a>
       <Header current={section} />
-      <main id="main" tabIndex={-1}>
+      <main id="main" tabIndex={-1} key={path} className="page-enter">
         {page}
       </main>
       <footer className="site-footer">
         <div className="container">
-          <p>Kadr · demo versiya. Studiyalar, narxlar va bandlik namunaviy ma’lumotlar.</p>
+          <p className="glass-chip">{f.t('footer.text')}</p>
         </div>
       </footer>
     </>
