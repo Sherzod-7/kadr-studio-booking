@@ -58,13 +58,16 @@ npm start          # backend + tayyor sayt bitta serverda → http://localhost:8
 ## Suratlar
 
 Studiya suratlari va to‘rt fasl manzarasi **Higgsfield**’da (GPT Image) yaratilgan; ro‘yxat — `scripts/higgsfield-images.json`.
+Ular WebP’ga siqilib `public/media/` da turibdi (fon: 1280/1920/2560 px, studiya: 480/800/1200 px) —
+brauzer ekran kengligiga mosini `srcset` orqali tanlaydi. Manifest: `src/data/media.generated.ts`.
 
 ```bash
-npm run images     # suratlarni yuklab olib public/media/ ga WebP qilib siqadi (tavsiya etiladi)
+npm run images                     # suratlarni Higgsfield CDN’idan qayta yuklab, siqish
+npm run images -- --from <papka>   # oldindan yuklangan kadr-<nom>.webp fayllaridan
+npm run images -- --remote         # siqmasdan, to‘g‘ridan-to‘g‘ri CDN havolalari bilan
 ```
 
-Bu buyruq ishga tushirilmaguncha sayt suratlarni to‘g‘ridan-to‘g‘ri Higgsfield CDN’idan oladi (fon suratlari katta PNG —
-yuklab olib siqish sahifani ancha tezlashtiradi). Surat yuklanmasa, loyiha ichidagi chizma (`public/studios/`) ko‘rsatiladi.
+Surat yuklanmasa, loyiha ichidagi chizma (`public/studios/`) ko‘rsatiladi.
 
 ### Tekshiruvlar
 

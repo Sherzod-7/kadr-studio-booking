@@ -3,9 +3,11 @@
 //
 //   npm run images            → yuklab oladi: public/media/*.webp (sayt o‘z suratlaridan ishlaydi)
 //   npm run images -- --remote → yuklamaydi: sayt suratlarni to‘g‘ridan-to‘g‘ri Higgsfield CDN’idan oladi
+//   npm run images -- --from <papka> → oldindan yuklangan kadr-<nom>.webp fayllaridan (masalan, Downloads)
 //
 // Suratlar ro‘yxati: scripts/higgsfield-images.json
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { resolve as resolvePath } from 'node:path';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,6 +19,10 @@ const list = JSON.parse(await readFile(join(ROOT, 'scripts', 'higgsfield-images.
 const STUDIO_WIDTHS = [480, 800, 1200];
 const BG_WIDTHS = [1280, 1920, 2560];
 const remoteOnly = process.argv.includes('--remote');
+const fromIdx = process.argv.indexOf('--from');
+const fromDir = fromIdx > -1 ? resolvePath(process.argv[fromIdx + 1]) : null;
+/** Suratni olish: --from papkasidan (kadr-<nom>.webp) yoki Higgsfield CDN’idan. */
+const getImage = (name, file) => (fromDir ? readFile(join(fromDir, `kadr-${name}.webp`)) : download(list.base + file));
 
 const toHex = ({ r, g, b }) => `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
 
@@ -58,13 +64,13 @@ async function build() {
     studios[id] = [];
     for (const [i, f] of files.entries()) {
       process.stdout.write(`studiya ${id} #${i + 1}… `);
-      studios[id].push(await convert(sharp, await download(list.base + f), `${id}-${i + 1}`, STUDIO_WIDTHS, 72));
+      studios[id].push(await convert(sharp, await getImage(`${id}-${i + 1}`, f), `${id}-${i + 1}`, STUDIO_WIDTHS, 72));
       console.log('ok');
     }
   }
   for (const [season, f] of Object.entries(list.backgrounds)) {
     process.stdout.write(`fon ${season}… `);
-    backgrounds[season] = await convert(sharp, await download(list.base + f), `bg-${season}`, BG_WIDTHS, 70);
+    backgrounds[season] = await convert(sharp, await getImage(`bg-${season}`, f), `bg-${season}`, BG_WIDTHS, 70);
     console.log('ok');
   }
   return { studios, backgrounds, mode: 'local' };

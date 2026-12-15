@@ -20,7 +20,7 @@ export interface District {
 export const DISTRICTS: District[] = [
   { id: 'bektemir', name: { uz: 'Bektemir', en: 'Bektemir', ru: 'Бектемир' }, center: [41.209, 69.334] },
   { id: 'chilonzor', name: { uz: 'Chilonzor', en: 'Chilanzar', ru: 'Чиланзар' }, center: [41.27, 69.198] },
-  { id: 'mirobod', name: { uz: 'Mirobod', en: 'Mirabad', ru: 'Мирабад' }, center: [41.302, 69.292] },
+  { id: 'mirobod', name: { uz: 'Mirobod', en: 'Mirabad', ru: 'Мирабад' }, center: [41.3, 69.279] },
   { id: 'mirzo-ulugbek', name: { uz: 'Mirzo Ulug‘bek', en: 'Mirzo Ulugbek', ru: 'Мирзо-Улугбек' }, center: [41.338, 69.336] },
   { id: 'olmazor', name: { uz: 'Olmazor', en: 'Almazar', ru: 'Алмазар' }, center: [41.353, 69.212] },
   { id: 'sergeli', name: { uz: 'Sergeli', en: 'Sergeli', ru: 'Сергели' }, center: [41.227, 69.221] },
@@ -28,7 +28,7 @@ export const DISTRICTS: District[] = [
   { id: 'uchtepa', name: { uz: 'Uchtepa', en: 'Uchtepa', ru: 'Учтепа' }, center: [41.293, 69.165] },
   { id: 'yakkasaroy', name: { uz: 'Yakkasaroy', en: 'Yakkasaray', ru: 'Яккасарай' }, center: [41.28, 69.248] },
   { id: 'yangihayot', name: { uz: 'Yangihayot', en: 'Yangihayot', ru: 'Янгихаёт' }, center: [41.2, 69.23] },
-  { id: 'yashnobod', name: { uz: 'Yashnobod', en: 'Yashnabad', ru: 'Яшнабад' }, center: [41.295, 69.34] },
+  { id: 'yashnobod', name: { uz: 'Yashnobod', en: 'Yashnabad', ru: 'Яшнабад' }, center: [41.29, 69.358] },
   { id: 'yunusobod', name: { uz: 'Yunusobod', en: 'Yunusabad', ru: 'Юнусабад' }, center: [41.365, 69.285] },
 ];
 
