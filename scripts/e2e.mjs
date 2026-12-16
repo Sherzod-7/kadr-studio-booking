@@ -51,7 +51,7 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
   await page.fill('#login-pass', 'Kadr2026!');
   await page.click('button[type=submit]');
   await page.waitForSelector('.hero');
-  check('To‘g‘ri parol bilan katalog ochiladi', (await page.locator('.card').count()) === 6);
+  check('To‘g‘ri parol bilan katalog ochiladi', (await page.locator('.card').count()) === 12);
   check('Pro foydalanuvchida reklama yo‘q', (await page.locator('.ad-card').count()) === 0);
   await page.reload();
   await page.waitForSelector('.hero');
@@ -169,11 +169,23 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
   await page.waitForSelector('.msg--bot .msg__links', { timeout: 15_000 });
   const ans = await page.locator('.msg--bot .msg__bubble').last().innerText();
   check('AI Agent: bo‘sh vaqt javobi (jonli ma’lumot)', ans.includes('16:00–18:00') || ans.includes('bo‘sh'), ans.slice(0, 60).replace(/\n/g, ' '));
-  const before = await page.locator('.msg--bot').count();
-  await page.fill('.chat__input input', 'Salom, menga yordam bering');
-  await page.press('.chat__input input', 'Enter');
-  await page.waitForTimeout(2500);
-  check('AI Agent: yozilgan xabarga javob yo‘q', (await page.locator('.msg--user').count()) === 2 && (await page.locator('.msg--bot').count()) === before);
+  const BOT = '.msg--bot .msg__bubble:not(.msg__bubble--typing)';
+  const chat = async (text) => {
+    const n = await page.locator(BOT).count();
+    await page.fill('.chat__input input', text);
+    await page.press('.chat__input input', 'Enter');
+    await page.waitForFunction(
+      ([sel, k]) => document.querySelectorAll(sel).length > k && !document.querySelector('.is-streaming') && !document.querySelector('.msg__bubble--typing'),
+      [BOT, n],
+      { timeout: 15_000 },
+    );
+    return page.locator(BOT).last().innerText();
+  };
+  check('AI Agent: “Salom” → yordam taklifi', (await chat('Salom')) === 'Salom! Sizga qanday yordam bera olaman?');
+  check('AI Agent: “qalesan” → javob', (await chat('qalesan')).includes('Sizga qanday yordam bera olaman?'));
+  check('AI Agent: tuman bo‘yicha qidiruv', (await chat('Sergelida studiya bormi?')).includes('Katta Pavilyon'));
+  check('AI Agent: ruscha savolga ruscha javob', /[а-я]/.test(await chat('Сколько стоит Neon Box?')));
+  check('AI Agent: tushunmagan savolga misollar', (await chat('asdf qwerty')).includes('Masalan'));
   await page.screenshot({ path: `${SHOTS}/agent.png` });
   await ctx.close();
   const { ctx: c2, page: p2 } = await newPage(1366, 900);

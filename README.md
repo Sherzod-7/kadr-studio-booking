@@ -50,8 +50,17 @@ npm start          # backend + tayyor sayt bitta serverda → http://localhost:8
   Fasl tanlanganda orqa fon manzarasi almashadi va effekt chiqadi: qishda **qor yog‘adi**, kuzda **sariq barglar to‘kiladi**,
   bahorda **pushti sakura gulbarglari** uchadi, yozda oddiy. Aksent rang ham faslga moslashadi. Effektlarni o‘chirish mumkin.
 - **Liquid glass** panellar va **bounce** (overshoot) animatsiyalar; `prefers-reduced-motion` yoqilsa harakat o‘chadi.
+- **12 ta studiya** 10 ta tumanda: 5 fotostudiya (tabiiy yorug‘lik, siklorama, oilaviy/bolalar, retro, taom va mahsulot),
+  4 videostudiya (xromakey, RGB/neon, 300 m² pavilyon, ochiq tom-terasa), 3 podkast studiyasi. Suratlar Higgsfield’da yaratilgan.
 - **Toshkent xaritasi**: 12 tuman belgisi (ichida studiyalar soni). Tuman bosilsa — tanlanadi, xarita yaqinlashadi
   va o‘sha hududdagi studiyalar ko‘rsatiladi. Xarita yonida xuddi shu tanlov tugmalar ko‘rinishida ham bor (klaviatura uchun).
+- **AI Agent (Pro)**: tepada 6 ta tayyor savol va pastda **erkin chat**. Kadr AI salomlashishga (“Salom”, “Assalomu alaykum”,
+  “Qalesan”, “Привет”…) “Salom! Sizga qanday yordam bera olaman?” deb javob beradi va mijozlar ko‘p so‘raydigan savollarni
+  taniydi: narx, eng arzon/eng katta studiya, maqsad bo‘yicha tavsiya (portret, to‘y, bolalar, klip, reklama, podkast, mahsulot,
+  taom, reels…), tuman bo‘yicha qidiruv, bugun/ertaga bo‘sh vaqt (jonli hisob), bron qilish, bekor qilish, pul qaytarish,
+  to‘lov usullari, chegirma, ish vaqti, bron davomiyligi, jihozlar, sig‘im, avtoturargoh, kechikish, uy hayvonlari va h.k.
+  Lotin, kirill (o‘zbek/rus) va ingliz yozuvini tushunadi, javobni yozilgan tilda beradi. Bu demo: haqiqiy AI emas —
+  kalit so‘zlar va oldindan tayyorlangan javoblar (`src/data/agentChat.ts`, testlar — `agentChat.test.ts`).
 - **Bron → to‘lov → chek**: “Bron qilish” → ism, familiya, telefon → “Keyingisi” → to‘lov usuli:
   1. **Click** — telefon raqam va SMS kod (demo: istalgan 6 raqam);
   2. **Bank kartasi** — 16 raqam va amal qilish muddati (OO/YY), karta turi (Uzcard, Humo, Visa, Mastercard) aniqlanadi;
@@ -177,6 +186,8 @@ src/
   data/
     studios.ts              studiyalar (3 tilda), tumanlar va koordinatalar
     media.generated.ts      Higgsfield suratlari manifesti (npm run images)
+    agentAnswers.ts         AI Agent: tayyor savollar va javoblar
+    agentChat.ts            AI Agent: erkin chat (niyatni aniqlash + javoblar)
     demoBookings.ts         boshqa mijozlarning namunaviy bronlari
     images.generated.ts     zaxira chizmalar manifesti
   booking/

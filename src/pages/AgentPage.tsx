@@ -1,10 +1,12 @@
 // "AI Agent" — Pro obuna uchun demo yordamchi.
 // Tepada tayyor savollar: bosilganda "yozmoqda…" ko‘rinadi, keyin javob AI kabi so‘zma-so‘z chiqadi.
-// Pastdagi chatga o‘zingiz yozgan xabar yuboriladi, lekin agent unga javob bermaydi (demo).
+// Pastdagi chatga yozilgan xabarlarga ham javob beradi: salomlashish, narx, bo‘sh vaqt, manzil va h.k.
+// (kalit so‘zlar bo‘yicha oldindan tayyorlangan javoblar — src/data/agentChat.ts).
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useSession } from '../auth/auth';
 import { Icon } from '../components/ui/Icon';
-import { AGENT_QUESTIONS, type AgentLink } from '../data/agentAnswers';
+import { AGENT_QUESTIONS, type AgentAnswer, type AgentLink } from '../data/agentAnswers';
+import { replyTo } from '../data/agentChat';
 import { useI18n } from '../i18n';
 
 interface Msg {
@@ -103,22 +105,23 @@ export function AgentPage() {
     return id;
   };
 
-  async function ask(qid: string) {
-    const q = AGENT_QUESTIONS.find((x) => x.id === qid);
-    if (!q || busy) return;
+  /** Foydalanuvchi xabarini qo‘shadi, "yozmoqda…" ko‘rsatadi va javobni so‘zma-so‘z chiqaradi. */
+  async function respond(userText: string, getAnswer: () => Promise<AgentAnswer>) {
+    if (busy) return;
     const run = ++runId.current;
     const ok = () => alive.current && run === runId.current;
     setBusy(true);
-    push({ role: 'user', text: q.question[f.lang] });
-    // Telefonda chat pastda qolib ketmasin — savol bosilganda unga suriladi.
+    push({ role: 'user', text: userText });
+    // Telefonda chat pastda qolib ketmasin — savol yuborilganda unga suriladi.
     chatRef.current?.scrollIntoView({ block: 'end', behavior: reducedMotion() ? 'auto' : 'smooth' });
     await sleep(350);
     if (!ok()) return;
     setTyping(true);
     const started = Date.now();
-    const answer = await q.answer(f);
-    // "O‘ylash" vaqti: 1–1,6 soniya.
-    await sleep(Math.max(0, 1000 + Math.random() * 600 - (Date.now() - started)));
+    const answer = await getAnswer();
+    // "O‘ylash" vaqti: 0,8–1,6 soniya (uzun javobda biroz ko‘proq).
+    const think = Math.min(1600, 800 + answer.text.length * 1.5) + Math.random() * 300;
+    await sleep(Math.max(0, think - (Date.now() - started)));
     if (!ok()) return;
     setTyping(false);
     const id = push({ role: 'bot', text: '', streaming: true });
@@ -136,12 +139,17 @@ export function AgentPage() {
     setBusy(false);
   }
 
+  function ask(qid: string) {
+    const q = AGENT_QUESTIONS.find((x) => x.id === qid);
+    if (q) void respond(q.question[f.lang], () => q.answer(f));
+  }
+
   function send(e: FormEvent) {
     e.preventDefault();
     const text = draft.trim();
-    if (!text) return;
-    push({ role: 'user', text });
+    if (!text || busy) return;
     setDraft('');
+    void respond(text, () => replyTo(text, f.lang));
   }
 
   function clear() {
@@ -164,7 +172,7 @@ export function AgentPage() {
         <h2 id="presets-title">{f.t('agent.presets')}</h2>
         <div className="agent-presets__list">
           {AGENT_QUESTIONS.map((q) => (
-            <button key={q.id} type="button" className="preset-btn" onClick={() => void ask(q.id)} disabled={busy}>
+            <button key={q.id} type="button" className="preset-btn" onClick={() => ask(q.id)} disabled={busy}>
               <Icon name="spark" size={16} />
               <span>{q.question[f.lang]}</span>
             </button>
@@ -226,7 +234,7 @@ export function AgentPage() {
             aria-label={f.t('agent.placeholder')}
             maxLength={500}
           />
-          <button type="submit" className="btn btn--primary chat__send" disabled={!draft.trim()} aria-label={f.t('agent.send')}>
+          <button type="submit" className="btn btn--primary chat__send" disabled={!draft.trim() || busy} aria-label={f.t('agent.send')}>
             <Icon name="next" size={20} />
           </button>
         </form>

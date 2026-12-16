@@ -100,14 +100,17 @@ export const AGENT_QUESTIONS: AgentQuestion[] = [
     },
     answer: async (f) => {
       const pods = studios.filter((s) => s.type === 'podkast').sort((a, b) => a.pricePerHour - b.pricePerHour);
-      const [cheap, other] = pods;
+      const cheap = pods[0];
+      const other = getStudio('suhbat-xonasi')!;
+      const next = pods.find((p) => p.id !== cheap.id && p.id !== other.id);
+      const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
       return {
         text: pick(f.lang, {
-          uz: `Eng arzoni — **${cheap.name}**: ${f.price(cheap.pricePerHour)} ${f.t('common.perHour')} (Pro bilan ${f.price(Math.round(cheap.pricePerHour * 0.9))}). Akustik panellar bilan qoplangan, 2 ta dinamik mikrofon va mikser bor — audio-podkast va ovozli reklama uchun ideal.\n\nAgar podkastni **video** bilan yozmoqchi bo‘lsangiz, **${other.name}** ga qarang: 4 ta kamera allaqachon o‘rnatilgan, ${f.price(other.pricePerHour)} ${f.t('common.perHour')}.`,
-          en: `The cheapest is **${cheap.name}**: ${f.price(cheap.pricePerHour)} ${f.t('common.perHour')} (${f.price(Math.round(cheap.pricePerHour * 0.9))} with Pro). It’s lined with acoustic panels and has 2 dynamic mics and a mixer — ideal for audio podcasts and voice-overs.\n\nIf you want to record a **video** podcast, look at **${other.name}**: 4 cameras are already set up, ${f.price(other.pricePerHour)} ${f.t('common.perHour')}.`,
-          ru: `Самая недорогая — **${cheap.name}**: ${f.price(cheap.pricePerHour)} ${f.t('common.perHour')} (с Pro — ${f.price(Math.round(cheap.pricePerHour * 0.9))}). Акустические панели, 2 динамических микрофона и микшер — идеально для аудиоподкастов и озвучки.\n\nЕсли нужен **видео**подкаст, посмотрите **${other.name}**: 4 камеры уже установлены, ${f.price(other.pricePerHour)} ${f.t('common.perHour')}.`,
+          uz: `Eng arzoni — **${cheap.name}**: ${f.price(cheap.pricePerHour)} ${f.t('common.perHour')} (Pro bilan ${f.price(Math.round(cheap.pricePerHour * 0.9))}). ${cheap.description.uz}${next ? `\n\nYana bir arzon variant — **${next.name}**: ${f.price(next.pricePerHour)} ${f.t('common.perHour')}, ${lower(next.highlight.uz)}.` : ''}\n\nAgar podkastni **video** bilan yozmoqchi bo‘lsangiz, **${other.name}** ga qarang: 4 ta kamera allaqachon o‘rnatilgan, ${f.price(other.pricePerHour)} ${f.t('common.perHour')}.`,
+          en: `The cheapest is **${cheap.name}**: ${f.price(cheap.pricePerHour)} ${f.t('common.perHour')} (${f.price(Math.round(cheap.pricePerHour * 0.9))} with Pro). ${cheap.description.en}${next ? `\n\nAnother budget option — **${next.name}**: ${f.price(next.pricePerHour)} ${f.t('common.perHour')}, ${lower(next.highlight.en)}.` : ''}\n\nIf you want to record a **video** podcast, look at **${other.name}**: 4 cameras are already set up, ${f.price(other.pricePerHour)} ${f.t('common.perHour')}.`,
+          ru: `Самая недорогая — **${cheap.name}**: ${f.price(cheap.pricePerHour)} ${f.t('common.perHour')} (с Pro — ${f.price(Math.round(cheap.pricePerHour * 0.9))}). ${cheap.description.ru}${next ? `\n\nЕщё недорогой вариант — **${next.name}**: ${f.price(next.pricePerHour)} ${f.t('common.perHour')}, ${lower(next.highlight.ru)}.` : ''}\n\nЕсли нужен **видео**подкаст, посмотрите **${other.name}**: 4 камеры уже установлены, ${f.price(other.pricePerHour)} ${f.t('common.perHour')}.`,
         }),
-        links: [studioLink(cheap.id), studioLink(other.id)],
+        links: [studioLink(cheap.id), ...(next ? [studioLink(next.id)] : []), studioLink(other.id)],
       };
     },
   },
