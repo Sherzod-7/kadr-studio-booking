@@ -42,6 +42,7 @@ const SECRET = loadSecret();
 const users = JSON.parse(readFileSync(join(ROOT, 'users.json'), 'utf8'));
 
 // Litsenziya bilan faollashtirilgan tariflar (server/.data/plans.json — git’ga tushmaydi).
+// Faqat joriy kirish uchun: har bir muvaffaqiyatli login’da foydalanuvchining yozuvi o‘chiriladi.
 const PLANS_FILE = join(ROOT, '.data', 'plans.json');
 let planOverrides = {};
 try {
@@ -229,6 +230,12 @@ async function handleApi(req, res, path) {
       return info.locked ? send(res, 423, lockedBody(info)) : send(res, 401, { error: 'invalid-credentials', attemptsLeft: info.attemptsLeft });
     }
     clearFailures(ip);
+    // Demo: litsenziya bilan yoqilgan tarif faqat shu kirish davomida amal qiladi —
+    // qayta kirganda foydalanuvchining asl tarifi qaytadi.
+    if (user.id in planOverrides) {
+      delete planOverrides[user.id];
+      savePlans();
+    }
     return send(res, 200, { token: issueToken(user), user: publicUser(user) });
   }
 

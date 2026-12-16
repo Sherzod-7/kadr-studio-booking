@@ -207,6 +207,29 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
     await page.click('button:has-text("Bepul tarifga qaytish")');
     await page.waitForTimeout(400);
     check('Litsenziya: bepul tarifga qaytish', !/STD|PRO/.test(await page.innerText('.user-chip')));
+    // Qayta faollashtirib, chiqib-kiramiz: tarif o‘chishi kerak (demo — faqat joriy kirish uchun).
+    await page.fill('#license-code', '');
+    await page.type('#license-code', process.env.LICENSE_CODE);
+    await page.click('.license__form button[type=submit]');
+    await page.waitForFunction(() => /STD|PRO/.test(document.querySelector('.user-chip')?.textContent ?? ''));
+    await page.click('button[aria-label="Chiqish"]');
+    await login(page, 'mehmon', 'mehmon123');
+    check('Litsenziya: qayta kirganda tarif nofaol', !/STD|PRO/.test(await page.innerText('.user-chip')));
+  }
+  // Server tomoni: faollashtirilgan tarif keyingi login’da qaytariladi.
+  {
+    const api = (path, body, token) =>
+      page.evaluate(
+        async ([path, body, token]) => {
+          const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+          return r.json();
+        },
+        [path, body, token],
+      );
+    const first = await api('api/auth/login', { login: 'sherzod', password: 'Kadr2026!' });
+    await api('api/license/reset', {}, first.token);
+    const second = await api('api/auth/login', { login: 'sherzod', password: 'Kadr2026!' });
+    check('Qayta kirganda asl tarif qaytadi (sherzod → pro)', second.user?.plan === 'pro', second.user?.plan);
   }
   await page.goto(`${BASE}#/yoriqnoma`);
   await page.waitForSelector('.yt-player video');

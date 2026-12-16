@@ -66,6 +66,9 @@ npm start          # backend + tayyor sayt bitta serverda → http://localhost:8
 **Obunalar** bo‘limida litsenziya kodini kiritib “Faollashtirish” bosiladi: Standard (5% chegirma, reklamasiz)
 yoki Pro (10% chegirma, reklamasiz, AI Agent) darhol yoqiladi. Demo uchun “Bepul tarifga qaytish” tugmasi ham bor.
 
+**Demo cheklovi:** faollashtirilgan tarif faqat joriy kirish davomida amal qiladi (sahifani yangilasa ham saqlanadi).
+Chiqib, qayta kirilganda foydalanuvchining asl tarifi qaytadi: `mehmon` — Bepul, `sherzod` — Pro.
+
 - Kod ko‘rinishi: `KADR-PRO-XXXX-XXXX` yoki `KADR-STD-XXXX-XXXX` (katta-kichik harf va chiziqchalar muhim emas).
 - Repoda kodlarning o‘zi emas, faqat SHA-256 xeshlari saqlanadi: `src/data/licenses.json`.
   Backend ham, backend’siz statik sayt ham shu ro‘yxat bo‘yicha tekshiradi.

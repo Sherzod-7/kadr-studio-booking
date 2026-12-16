@@ -87,7 +87,7 @@ async function sha256(text: string): Promise<string> {
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// Backend’siz rejimda litsenziya bilan o‘zgargan tariflar shu brauzerda saqlanadi.
+// Backend’siz rejimda litsenziya bilan o‘zgargan tarif shu brauzerda, joriy kirish davomida saqlanadi.
 const OFFLINE_PLANS_KEY = 'kadr.offlinePlans.v1';
 function readOfflinePlans(): Record<string, Plan> {
   try {
@@ -96,9 +96,12 @@ function readOfflinePlans(): Record<string, Plan> {
     return {};
   }
 }
-function writeOfflinePlan(userId: string, plan: Plan) {
+function writeOfflinePlan(userId: string, plan: Plan | null) {
   try {
-    window.localStorage.setItem(OFFLINE_PLANS_KEY, JSON.stringify({ ...readOfflinePlans(), [userId]: plan }));
+    const all = readOfflinePlans();
+    if (plan) all[userId] = plan;
+    else delete all[userId];
+    window.localStorage.setItem(OFFLINE_PLANS_KEY, JSON.stringify(all));
   } catch {
     /* xotirada qoladi */
   }
@@ -109,8 +112,9 @@ async function offlineLogin(login: string, password: string): Promise<User | nul
   const h = await sha256(`${login}:${password}`);
   const user = OFFLINE_USERS.find((u) => u.user.login === login && u.hash === h)?.user ?? null;
   if (!user) return null;
-  const override = readOfflinePlans()[user.id];
-  return override ? { ...user, plan: override } : user;
+  // Demo: faollashtirilgan tarif faqat shu kirish davomida — qayta kirganda asl tarif qaytadi.
+  writeOfflinePlan(user.id, null);
+  return user;
 }
 
 /** Javob JSON emas (masalan, statik hosting index.html qaytardi) — backend yo‘q deb hisoblaymiz. */
