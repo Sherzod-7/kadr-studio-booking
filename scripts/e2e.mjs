@@ -316,17 +316,16 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await ctx.close();
 }
 
-// ---------- Intro: kompyuter va telefonda oxirigacha ijro etiladi ----------
+// ---------- Intro (2.5D, CSS): kompyuter va telefonda to‘xtamay oxirigacha ----------
 for (const [w, h] of [[1280, 720], [390, 844]]) {
   const { ctx, page } = await newPage(w, h, { withIntro: true });
   await page.goto(BASE);
-  await page.waitForTimeout(3000);
-  const st = await page.evaluate(() => {
-    const el = document.querySelector('.intro');
-    const v = document.querySelector('.intro__video');
-    return { cls: el?.className ?? '', t: v?.currentTime ?? 0 };
-  });
-  check(`Intro ${w}px: 3 soniyadan keyin ham ijro etilmoqda`, st.cls.includes('intro') && !st.cls.includes('is-leaving') && st.t > 1.5, JSON.stringify(st));
+  const started = await page.waitForSelector('.intro.is-playing', { timeout: 6000 }).then(() => true, () => false);
+  await page.waitForTimeout(2500);
+  const mid = await page.evaluate(() => document.querySelector('.intro')?.className ?? '');
+  check(`Intro ${w}px: boshlanadi va 2,5 soniyada ham davom etmoqda`, started && mid.includes('is-playing') && !mid.includes('is-leaving'), mid);
+  await page.waitForFunction(() => !document.querySelector('.intro'), null, { timeout: 8000 });
+  check(`Intro ${w}px: tugagach sayt ochiladi`, await page.isVisible('#login-name'));
   await ctx.close();
 }
 

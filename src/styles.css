@@ -148,14 +148,77 @@ code, .mono { font-family: var(--mono); font-size: 0.92em; }
 .scene__particles { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
 .scene__particles--winter { filter: drop-shadow(0 0 2px rgba(120, 150, 190, 0.6)); }
 
-/* ---------------- kirish introsi ---------------- */
-/* Video sayt fonidagi surat bilan aynan bir xil kesiladi (inset -2% + cover), shuning uchun
-   oxirgi kadr fon ustiga chok bilinmay tushadi. */
-.intro { position: fixed; inset: 0; z-index: 1000; overflow: hidden; background: #cfe3f2 center / cover no-repeat; transition: opacity 0.9s ease; }
+/* ---------------- kirish introsi (2.5D, CSS) ---------------- */
+/* Sahna sayt fonidagi surat bilan aynan bir xil kesiladi (inset -2% + cover), shuning uchun
+   oxirgi holat fon ustiga chok bilinmay tushadi. Faqat transform va opacity animatsiya qilinadi. */
+.intro { position: fixed; inset: 0; z-index: 1000; overflow: hidden; background: #dfeaf6; transition: opacity 0.9s ease; }
 .intro.is-leaving { opacity: 0; pointer-events: none; }
-.intro__video { position: absolute; inset: -2%; width: 104%; height: 104%; object-fit: cover; }
+.intro__stage { position: absolute; inset: -2%; }
+.intro__far, .intro__near {
+  position: absolute; inset: 0; background-size: cover; background-position: center; background-repeat: no-repeat;
+  will-change: transform; backface-visibility: hidden;
+}
+/* Boshlanishi: osmonga yaqinlashtirilgan (yuqori qism), oxiri — butun manzara. */
+.intro__far { transform-origin: 50% 0%; transform: translate3d(0, 4%, 0) scale(1.7); }
+/* O‘tloq ekrandan pastda turadi va tezroq yuqoriga chiqadi (parallaks). */
+.intro__near {
+  transform-origin: 50% 100%; transform: translate3d(0, 38%, 0) scale(1.5);
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 22%, transparent 40%);
+  mask-image: linear-gradient(to top, #000 0%, #000 22%, transparent 40%);
+}
+.intro.is-playing .intro__far { animation: intro-far var(--intro-dur) cubic-bezier(0.55, 0.05, 0.2, 1) forwards; }
+.intro.is-playing .intro__near { animation: intro-near var(--intro-dur) cubic-bezier(0.6, 0.02, 0.18, 1) forwards; }
+@keyframes intro-far { 0% { transform: translate3d(0, 4%, 0) scale(1.7); } 90%, 100% { transform: none; } }
+@keyframes intro-near { 0%, 8% { transform: translate3d(0, 38%, 0) scale(1.5); } 90%, 100% { transform: none; } }
+
+.intro__sun {
+  position: absolute; right: -6%; top: 22%; width: 46vmax; height: 46vmax; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 246, 214, 0.75) 0%, rgba(255, 228, 190, 0.28) 30%, transparent 62%);
+  transform: translate3d(30%, -60%, 0); opacity: 0;
+}
+.intro.is-playing .intro__sun { animation: intro-sun var(--intro-dur) ease forwards; }
+@keyframes intro-sun { 0%, 25% { opacity: 0; transform: translate3d(30%, -60%, 0); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate3d(30%, -50%, 0); } }
+
+/* Bulutlar: yumshoq oq dog‘lar (radial gradient, blur filtrisiz — tez chiziladi). */
+.intro__haze { position: absolute; inset: 0; background: linear-gradient(180deg, #f4f8fd 0%, #e6eff9 60%, #dbe7f4 100%); }
+.intro.is-playing .intro__haze { animation: intro-haze 2.2s ease-out forwards; }
+@keyframes intro-haze { 0% { opacity: 1; } 100% { opacity: 0; } }
+.intro__cloud {
+  position: absolute; width: 120vmax; height: 70vmax; border-radius: 50%; will-change: transform, opacity;
+  background:
+    radial-gradient(closest-side, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.85) 45%, rgba(255, 255, 255, 0) 100%);
+}
+.intro__cloud--1 { left: -55vmax; top: -10vmax; }
+.intro__cloud--2 { right: -60vmax; top: 5vmax; width: 130vmax; }
+.intro__cloud--3 { left: -20vmax; bottom: -40vmax; width: 140vmax; height: 80vmax; }
+.intro__cloud--4 { right: -30vmax; top: -45vmax; width: 110vmax; height: 60vmax; }
+.intro.is-playing .intro__cloud--1 { animation: intro-cloud-l 2.6s cubic-bezier(0.4, 0, 0.2, 1) 0.1s forwards; }
+.intro.is-playing .intro__cloud--2 { animation: intro-cloud-r 2.9s cubic-bezier(0.4, 0, 0.2, 1) 0.2s forwards; }
+.intro.is-playing .intro__cloud--3 { animation: intro-cloud-d 2.4s cubic-bezier(0.4, 0, 0.2, 1) 0s forwards; }
+.intro.is-playing .intro__cloud--4 { animation: intro-cloud-u 3.2s cubic-bezier(0.4, 0, 0.2, 1) 0.3s forwards; }
+@keyframes intro-cloud-l { to { transform: translate3d(-45vmax, -35vmax, 0) scale(1.6); opacity: 0; } }
+@keyframes intro-cloud-r { to { transform: translate3d(50vmax, -30vmax, 0) scale(1.7); opacity: 0; } }
+@keyframes intro-cloud-d { to { transform: translate3d(0, -80vmax, 0) scale(1.8); opacity: 0; } }
+@keyframes intro-cloud-u { to { transform: translate3d(20vmax, -50vmax, 0) scale(1.5); opacity: 0; } }
+
+/* Gulbarglar: 3 xil chuqurlik — yaqinlari kattaroq va tezroq. */
+.intro__petals { position: absolute; inset: 0; overflow: hidden; }
+.intro__petal {
+  position: absolute; top: -6%; border-radius: 80% 0 80% 0; opacity: 0; will-change: transform, opacity;
+  background: linear-gradient(135deg, #ffd6e2, #f7a9c2);
+  box-shadow: 0 1px 2px rgba(180, 80, 120, 0.18);
+}
+.intro__petal--d1 { filter: brightness(1.04); }
+.intro.is-playing .intro__petal { animation-name: intro-petal; animation-timing-function: linear; animation-iteration-count: 1; animation-fill-mode: forwards; }
+@keyframes intro-petal {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg); }
+  10% { opacity: 0.95; }
+  85% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate3d(var(--drift), 112vh, 0) rotate(540deg); }
+}
+
 .intro__tint { position: absolute; inset: 0; background: var(--tint); opacity: 0; }
-.intro.is-playing .intro__tint { animation: intro-tint 1.3s ease forwards; animation-delay: calc(var(--intro-dur, 8.6s) - 1.5s); }
+.intro.is-playing .intro__tint { animation: intro-tint 1.3s ease forwards; animation-delay: calc(var(--intro-dur) - 1.4s); }
 .intro__title {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 0.32em;
   font-family: var(--font); font-size: clamp(2.4rem, 1rem + 6.5vw, 7.5rem); line-height: 1; color: #fff;
@@ -163,9 +226,11 @@ code, .mono { font-family: var(--mono); font-size: 0.92em; }
   text-shadow: 0 2px 30px rgba(20, 40, 70, 0.45), 0 0 2px rgba(20, 40, 70, 0.35);
   opacity: 0; filter: blur(14px); transform: scale(1.08);
 }
+/* Tor ekranda “KADR STUDIO” sig‘ishi uchun (harf oralig‘i animatsiyada 0,5em gacha kengayadi). */
+@media (max-width: 720px) { .intro__title { font-size: 5.4vw; } }
 .intro__word { font-weight: 700; }
 .intro__word--thin { font-weight: 250; }
-.intro.is-playing .intro__title { animation: intro-title 5.4s cubic-bezier(0.22, 1, 0.36, 1) 0.5s forwards; }
+.intro.is-playing .intro__title { animation: intro-title 5s cubic-bezier(0.22, 1, 0.36, 1) 0.9s forwards; }
 .intro__skip {
   position: absolute; right: clamp(16px, 3vw, 36px); bottom: clamp(16px, 3vw, 36px);
   padding: 10px 18px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.55);
@@ -175,20 +240,6 @@ code, .mono { font-family: var(--mono); font-size: 0.92em; }
 }
 .intro__skip:hover { background: rgba(15, 25, 40, 0.45); }
 .intro__skip:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-.intro.is-blocked .intro__title { opacity: 1; filter: none; transform: translateY(-9vh); }
-.intro__play {
-  position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%);
-  display: inline-flex; align-items: center; gap: 12px; padding: 14px 26px 14px 16px; border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.6); background: rgba(15, 25, 40, 0.32); color: #fff;
-  font: 600 1.05rem/1 var(--font); letter-spacing: 0.03em; cursor: pointer;
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-}
-.intro__play:hover { background: rgba(15, 25, 40, 0.48); }
-.intro__play:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-.intro__play-icon {
-  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
-  background: #fff; color: #c2185b; font-size: 0.95rem; padding-left: 3px;
-}
 @keyframes intro-tint { to { opacity: 1; } }
 @keyframes intro-skip-in { to { opacity: 1; } }
 @keyframes intro-title {
