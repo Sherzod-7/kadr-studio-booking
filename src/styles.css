@@ -151,7 +151,7 @@ code, .mono { font-family: var(--mono); font-size: 0.92em; }
 /* ---------------- kirish introsi ---------------- */
 /* Video sayt fonidagi surat bilan aynan bir xil kesiladi (inset -2% + cover), shuning uchun
    oxirgi kadr fon ustiga chok bilinmay tushadi. */
-.intro { position: fixed; inset: 0; z-index: 1000; overflow: hidden; background: #cfe3f2; transition: opacity 0.9s ease; }
+.intro { position: fixed; inset: 0; z-index: 1000; overflow: hidden; background: #cfe3f2 center / cover no-repeat; transition: opacity 0.9s ease; }
 .intro.is-leaving { opacity: 0; pointer-events: none; }
 .intro__video { position: absolute; inset: -2%; width: 104%; height: 104%; object-fit: cover; }
 .intro__tint { position: absolute; inset: 0; background: var(--tint); opacity: 0; }
