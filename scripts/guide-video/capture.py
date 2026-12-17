@@ -5,6 +5,8 @@ B='http://localhost:8787/'
 OUT=str(__import__('pathlib').Path(__file__).parent / 'shots') + '/'
 def settings(pg, season='winter', theme='light', lang='uz'):
     pg.evaluate(f"localStorage.setItem('kadr.settings.v1', JSON.stringify({{lang:'{lang}',theme:'{theme}',season:'{season}',effects:true}}))")
+    # Fasl endi tab sessiyasida saqlanadi; intro videosi skrinshotlarga xalaqit bermasin.
+    pg.evaluate(f"sessionStorage.setItem('kadr.season.session.v1', '{season}'); sessionStorage.setItem('kadr.intro.seen.v1', '1')")
 def login(pg, u, p):
     pg.goto(B); pg.wait_for_selector('#login-name')
     pg.fill('#login-name', u); pg.fill('#login-pass', p); pg.click('button[type=submit]'); pg.wait_for_selector('.site-header')
