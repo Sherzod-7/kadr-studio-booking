@@ -4,7 +4,7 @@
 //   • Faqat tab sessiyasidagi birinchi kirishda chiqadi (F5 bosilganda chiqmaydi).
 //   • Faqat bahor faslida (boshqa fasllar uchun intro yo‘q).
 //   • "O‘tkazib yuborish" tugmasi, Esc/Enter/bo‘sh joy ham ishlaydi.
-//   • Harakatni kamaytirish sozlamasi yoqilgan bo‘lsa, intro ko‘rsatilmaydi.
+//   • Avtomatik ijro bloklansa, "Introni ko‘rish" tugmasi chiqadi.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { ENTRY_SEASON, getSettings } from '../../settings/store';
@@ -15,7 +15,6 @@ const FADE_MS = 900;
 function shouldPlay(): boolean {
   if (typeof window === 'undefined') return false;
   if (getSettings().season !== ENTRY_SEASON) return false;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
   try {
     if (window.sessionStorage.getItem(SEEN_KEY)) return false;
     // Darhol belgilaymiz: intro paytida F5 bosilsa ham qayta chiqmaydi.
