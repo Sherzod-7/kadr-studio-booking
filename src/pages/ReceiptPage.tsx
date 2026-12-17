@@ -1,4 +1,5 @@
 // To‘lovdan keyingi sahifa: muvaffaqiyat belgisi va QR kodli elektron chek.
+import { playSfx } from '../sfx/sfx';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { bookingRepository } from '../booking/repository';
@@ -28,6 +29,19 @@ export function ReceiptPage({ id }: { id: string }) {
       alive = false;
     };
   }, [id]);
+
+  // To‘lovdan so‘ng chek birinchi marta ochilganda — chek tovushi (sahifa yangilansa qaytarilmaydi).
+  useEffect(() => {
+    if (!fresh || !booking) return;
+    const key = `kadr.receiptSfx.${booking.id}`;
+    try {
+      if (window.sessionStorage.getItem(key)) return;
+      window.sessionStorage.setItem(key, '1');
+    } catch {
+      /* majburiy emas */
+    }
+    playSfx('receipt');
+  }, [fresh, booking]);
 
   useEffect(() => {
     if (!booking?.payment) return;

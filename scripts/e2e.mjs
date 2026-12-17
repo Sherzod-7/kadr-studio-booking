@@ -25,6 +25,7 @@ async function newPage(width, height, extra = {}) {
     const orig = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...a) {
       window.__sfx = (window.__sfx ?? 0) + 1;
+      (window.__sfxDur ??= []).push(Math.round((this.buffer?.duration ?? 0) * 10) / 10);
       return orig.apply(this, a);
     };
   });
@@ -135,6 +136,8 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
   await page.locator('input[autocomplete=cc-exp]').type('1230');
   await page.click('.pay-btn');
   await page.waitForSelector('.receipt', { timeout: 10_000 });
+  await page.waitForTimeout(600);
+  check('SFX: chek chiqqanda chek tovushi', await page.evaluate(() => (window.__sfxDur ?? []).some((d) => d >= 1.7)), JSON.stringify(await page.evaluate(() => window.__sfxDur)));
   const total = await page.innerText('.receipt__total');
   check('Chek: Pro 10% chegirma bilan 324 000 so‘m', total.replace(/\s/g, '').includes('324000'));
   check('Chekda QR kod bor', (await page.locator('.qr svg').count()) === 1);

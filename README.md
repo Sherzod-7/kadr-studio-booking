@@ -50,7 +50,7 @@ npm start          # backend + tayyor sayt bitta serverda → http://localhost:8
   Fasl tanlanganda orqa fon manzarasi almashadi va effekt chiqadi: qishda **qor yog‘adi**, kuzda **sariq barglar to‘kiladi**,
   bahorda **pushti sakura gulbarglari** uchadi, yozda oddiy. Aksent rang ham faslga moslashadi. Effektlarni o‘chirish mumkin.
 - **Tovushlar (SFX)**: tugma bosilganda “klik”, tanlashda (chip, sana, vaqt, fasl, tuman) “pop”, to‘lov/obuna/kirish
-  muvaffaqiyatida va AI Agent javobida bildirishnoma tovushi. Sozlamalarda “Tovushlar” bilan o‘chiriladi.
+  muvaffaqiyatida va AI Agent javobida bildirishnoma tovushi, to‘lovdan keyin chek chiqqanda — alohida “chek” tovushi. Sozlamalarda “Tovushlar” bilan o‘chiriladi.
   Fayllar: `public/media/sfx/` (qisqartirilgan, mono MP3), kod: `src/sfx/sfx.ts` (Web Audio API).
 - **Liquid glass** panellar va **bounce** (overshoot) animatsiyalar; `prefers-reduced-motion` yoqilsa harakat o‘chadi.
 - **12 ta studiya** 10 ta tumanda: 5 fotostudiya (tabiiy yorug‘lik, siklorama, oilaviy/bolalar, retro, taom va mahsulot),

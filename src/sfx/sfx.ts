@@ -1,22 +1,24 @@
 // Interfeys tovushlari (SFX).
 //   click   — tugmalar va havolalar
 //   pop     — tanlash: radio/checkbox, chiplar, sana, vaqt, xaritadagi tuman
-//   success — to‘lov o‘tdi, obuna faollashdi, hisobga kirildi
+//   success — obuna faollashdi, hisobga kirildi
+//   receipt — to‘lovdan keyin elektron chek chiqqanda
 //   message — AI Agent javobi keldi
 // Web Audio API: fayllar birinchi bosishda bir marta yuklanadi, keyin kechikishsiz chalinadi.
 // Sozlamalarda “Tovushlar” o‘chirilsa — hech narsa chalinmaydi.
 import { getSettings } from '../settings/store';
 
-export type Sfx = 'click' | 'pop' | 'success' | 'message';
+export type Sfx = 'click' | 'pop' | 'success' | 'message' | 'receipt';
 
 const FILES: Record<Sfx, string> = {
   click: 'media/sfx/click.mp3',
   pop: 'media/sfx/pop.mp3',
   success: 'media/sfx/success.mp3',
   message: 'media/sfx/message.mp3',
+  receipt: 'media/sfx/receipt.mp3',
 };
 /** Har bir tovushning balandligi (0–1): sayt ovozi bezovta qilmasin. */
-const GAIN: Record<Sfx, number> = { click: 0.32, pop: 0.4, success: 0.45, message: 0.38 };
+const GAIN: Record<Sfx, number> = { click: 0.32, pop: 0.4, success: 0.45, message: 0.38, receipt: 0.5 };
 
 type Ctx = AudioContext;
 let ctx: Ctx | null = null;
