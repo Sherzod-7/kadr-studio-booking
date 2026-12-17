@@ -112,7 +112,12 @@ export function Intro() {
         onPlaying={() => setPlaying(true)}
         onLoadedMetadata={(e) => Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}
         onEnded={finish}
-        onError={finish}
+        // <source media="…"> mos kelmasa, brauzer o‘sha <source> da "error" chiqaradi va React uni videoning
+        // onError’iga yetkazadi. Shuning uchun introni faqat video haqiqatan ocholmagandagina yopamiz.
+        onError={(e) => {
+          const v = e.currentTarget;
+          if (v.error || v.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) finish();
+        }}
         aria-hidden="true"
       >
         <source src="media/intro-spring-720.mp4" type="video/mp4" media="(max-width: 900px)" />

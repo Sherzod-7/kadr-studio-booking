@@ -19,7 +19,8 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, execu
 const errors = [];
 
 async function newPage(width, height, extra = {}) {
-  const ctx = await browser.newContext({ locale: 'uz-UZ', timezoneId: 'Asia/Tashkent', viewport: { width, height }, ...extra });
+  const { withIntro: _withIntro, ...ctxExtra } = extra;
+  const ctx = await browser.newContext({ locale: 'uz-UZ', timezoneId: 'Asia/Tashkent', viewport: { width, height }, ...ctxExtra });
   // SFX’ni sanash uchun: har bir chalingan tovush window.__sfx ni oshiradi.
   await ctx.addInitScript(() => {
     const orig = AudioBufferSourceNode.prototype.start;
@@ -29,8 +30,8 @@ async function newPage(width, height, extra = {}) {
       return orig.apply(this, a);
     };
   });
-  // Intro videosi faqat birinchi kirishda chiqadi; testlarda uni o‘tkazib yuboramiz.
-  await ctx.addInitScript(() => sessionStorage.setItem('kadr.intro.seen.v1', '1'));
+  // Intro videosi faqat birinchi kirishda chiqadi; testlarda uni o‘tkazib yuboramiz (intro testidan tashqari).
+  if (!extra.withIntro) await ctx.addInitScript(() => sessionStorage.setItem('kadr.intro.seen.v1', '1'));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('Failed to load resource') && errors.push(m.text()));
@@ -312,6 +313,20 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await page.goto(`${BASE}#/yoriqnoma`);
   await page.waitForSelector('.yt-player');
   check(`${w}px: yo‘riqnomada gorizontal skroll yo‘q`, await noHScroll(page));
+  await ctx.close();
+}
+
+// ---------- Intro: kompyuter va telefonda oxirigacha ijro etiladi ----------
+for (const [w, h] of [[1280, 720], [390, 844]]) {
+  const { ctx, page } = await newPage(w, h, { withIntro: true });
+  await page.goto(BASE);
+  await page.waitForTimeout(3000);
+  const st = await page.evaluate(() => {
+    const el = document.querySelector('.intro');
+    const v = document.querySelector('.intro__video');
+    return { cls: el?.className ?? '', t: v?.currentTime ?? 0 };
+  });
+  check(`Intro ${w}px: 3 soniyadan keyin ham ijro etilmoqda`, st.cls.includes('intro') && !st.cls.includes('is-leaving') && st.t > 1.5, JSON.stringify(st));
   await ctx.close();
 }
 
