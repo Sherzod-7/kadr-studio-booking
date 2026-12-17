@@ -7,6 +7,7 @@ import { useSession } from '../auth/auth';
 import { Icon } from '../components/ui/Icon';
 import { AGENT_QUESTIONS, type AgentAnswer, type AgentLink } from '../data/agentAnswers';
 import { replyTo } from '../data/agentChat';
+import { playSfx } from '../sfx/sfx';
 import { useI18n } from '../i18n';
 
 interface Msg {
@@ -124,6 +125,7 @@ export function AgentPage() {
     await sleep(Math.max(0, think - (Date.now() - started)));
     if (!ok()) return;
     setTyping(false);
+    playSfx('message');
     const id = push({ role: 'bot', text: '', streaming: true });
     // So‘zma-so‘z chiqarish (bo‘sh joy va qator ko‘chishlari saqlanadi).
     const tokens = answer.text.match(/\S+\s*/g) ?? [answer.text];

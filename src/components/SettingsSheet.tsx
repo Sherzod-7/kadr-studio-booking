@@ -1,7 +1,8 @@
-// Sozlamalar: til, sayt rejimi (kunduzgi/tungi), fasl va fasl effektlari.
+// Sozlamalar: til, sayt rejimi (kunduzgi/tungi), fasl, fasl effektlari va tovushlar.
 import { useI18n } from '../i18n';
 import { LANGS } from '../i18n/strings';
 import { SEASONS, setSettings, useSettings, type Season } from '../settings/store';
+import { playSfx } from '../sfx/sfx';
 import { Icon, type IconName } from './ui/Icon';
 import { Modal } from './ui/Modal';
 
@@ -62,6 +63,25 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
           <input type="checkbox" checked={s.effects} onChange={(e) => setSettings({ effects: e.target.checked })} />
           <span className="switch__track" aria-hidden="true" />
           <span>{t('settings.effects')}</span>
+        </label>
+      </fieldset>
+
+      <fieldset className="setting">
+        <legend className="setting__label">
+          <Icon name={s.sound ? 'volume' : 'mute'} size={18} /> {t('settings.soundTitle')}
+        </legend>
+        <label className="switch" data-sfx="none">
+          <input
+            type="checkbox"
+            checked={s.sound}
+            onChange={(e) => {
+              setSettings({ sound: e.target.checked });
+              // Yoqilganda qanday eshitilishini darhol bildiramiz.
+              if (e.target.checked) playSfx('pop');
+            }}
+          />
+          <span className="switch__track" aria-hidden="true" />
+          <span>{t('settings.sound')}</span>
         </label>
       </fieldset>
     </Modal>

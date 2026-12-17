@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { login, loginLockStatus, type LoginResult } from '../auth/auth';
 import { formatLeft } from '../auth/lockout';
+import { playSfx } from '../sfx/sfx';
 import { SettingsSheet } from '../components/SettingsSheet';
 import { Icon } from '../components/ui/Icon';
 import { toast } from '../components/ui/Toast';
@@ -50,6 +51,7 @@ export function LoginPage() {
     const res = await login(loginName, password);
     setBusy(false);
     if (res.ok) {
+      playSfx('success');
       if (res.offline) toast(t('login.offline'));
       return;
     }

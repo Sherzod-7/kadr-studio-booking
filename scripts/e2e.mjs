@@ -20,6 +20,14 @@ const errors = [];
 
 async function newPage(width, height, extra = {}) {
   const ctx = await browser.newContext({ locale: 'uz-UZ', timezoneId: 'Asia/Tashkent', viewport: { width, height }, ...extra });
+  // SFX’ni sanash uchun: har bir chalingan tovush window.__sfx ni oshiradi.
+  await ctx.addInitScript(() => {
+    const orig = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...a) {
+      window.__sfx = (window.__sfx ?? 0) + 1;
+      return orig.apply(this, a);
+    };
+  });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('Failed to load resource') && errors.push(m.text()));
@@ -79,6 +87,19 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
   check('Qishda qor (canvas) bor', (await page.locator('canvas.scene__particles--winter').count()) === 1);
   await page.click('.season-opt--summer');
   check('Yozda zarrachalar yo‘q', (await page.locator('canvas.scene__particles').count()) === 0);
+  // SFX: tovushlar chalinadi va sozlamada o‘chiriladi.
+  const sfxCount = () => page.evaluate(() => window.__sfx ?? 0);
+  await page.waitForTimeout(400);
+  const s0 = await sfxCount();
+  await page.click('.season-opt--autumn');
+  await page.waitForTimeout(500);
+  check('SFX: tanlashda tovush chalinadi', (await sfxCount()) > s0, `${s0} → ${await sfxCount()}`);
+  await page.click('.switch:has-text("SFX")');
+  check('SFX: sozlamada o‘chiriladi', await page.evaluate(() => JSON.parse(localStorage.getItem('kadr.settings.v1')).sound === false));
+  const s1 = await sfxCount();
+  await page.click('.season-opt--summer');
+  await page.waitForTimeout(400);
+  check('SFX: o‘chirilganda tovush yo‘q', (await sfxCount()) === s1);
   await page.keyboard.press('Escape');
   check('Ingliz tilidagi sarlavha', (await page.innerText('h1')).includes('perfect studio'));
   await ctx.close();

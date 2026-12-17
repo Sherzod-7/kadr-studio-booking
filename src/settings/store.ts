@@ -1,4 +1,4 @@
-// Sayt sozlamalari: til, rejim (kunduzgi/tungi), fasl va fasl effektlari.
+// Sayt sozlamalari: til, rejim (kunduzgi/tungi), fasl, fasl effektlari va interfeys tovushlari.
 // localStorage’da saqlanadi; o‘zgarganda <html> atributlari darhol yangilanadi.
 import { useSyncExternalStore } from 'react';
 import type { Lang } from '../i18n/strings';
@@ -12,6 +12,8 @@ export interface Settings {
   theme: Theme;
   season: Season;
   effects: boolean;
+  /** Tugma va bildirishnoma tovushlari (SFX) */
+  sound: boolean;
 }
 
 const KEY = 'kadr.settings.v1';
@@ -26,7 +28,7 @@ export function seasonForMonth(month: number): Season {
 function defaults(): Settings {
   const dark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  return { lang: 'uz', theme: dark ? 'dark' : 'light', season: seasonForMonth(new Date().getMonth()), effects: !reduced };
+  return { lang: 'uz', theme: dark ? 'dark' : 'light', season: seasonForMonth(new Date().getMonth()), effects: !reduced, sound: true };
 }
 
 function isSettings(v: unknown): v is Partial<Settings> {
@@ -46,6 +48,7 @@ function load(): Settings {
       theme: parsed.theme === 'dark' || parsed.theme === 'light' ? parsed.theme : base.theme,
       season: SEASONS.includes(parsed.season as Season) ? (parsed.season as Season) : base.season,
       effects: typeof parsed.effects === 'boolean' ? parsed.effects : base.effects,
+      sound: typeof parsed.sound === 'boolean' ? parsed.sound : base.sound,
     };
   } catch {
     return base;

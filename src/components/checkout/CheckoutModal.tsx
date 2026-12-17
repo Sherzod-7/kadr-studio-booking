@@ -10,6 +10,7 @@ import type { Studio } from '../../data/studios';
 import { useI18n } from '../../i18n';
 import { href, navigate } from '../../lib/router';
 import { Icon } from '../ui/Icon';
+import { playSfx } from '../../sfx/sfx';
 import { Modal } from '../ui/Modal';
 import { cardBrand, formatCard, formatExpiry, formatPhone, isNameValid, maskCard, maskPhone, phoneDigits, validExpiry } from './format';
 
@@ -115,6 +116,7 @@ export function CheckoutModal({ open, onClose, studio, request, onConflict }: Pr
     try {
       const res = await bookingRepository.create(request, { customer: { ...customer, phone: `+998${phoneDigits(customer.phone)}` }, payment });
       if (res.status === 'accepted' && res.booking) {
+        playSfx('success');
         onClose();
         navigate(href(`/bron/${res.booking.id}`, { yangi: 1 }));
         return;

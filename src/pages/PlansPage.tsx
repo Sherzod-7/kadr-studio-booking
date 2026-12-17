@@ -1,3 +1,4 @@
+import { playSfx } from '../sfx/sfx';
 import { useRef, useState, type FormEvent } from 'react';
 import { activateLicense, formatLicense, PLAN_DISCOUNT, resetPlan, useSession, type LicenseError, type Plan } from '../auth/auth';
 import { Icon } from '../components/ui/Icon';
@@ -93,6 +94,7 @@ export function PlansPage() {
     const res = await activateLicense(code);
     setBusy(false);
     if (res.ok) {
+      playSfx('success');
       setCode('');
       setCelebrate((c) => ({ plan: res.plan, n: (c?.n ?? 0) + 1 }));
       toast(`${f.t('license.success', { plan: planName(res.plan), p: PLAN_DISCOUNT[res.plan] })}${res.plan === 'pro' ? ` ${f.t('license.successPro')}` : ''}`);
