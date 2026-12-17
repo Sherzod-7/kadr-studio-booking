@@ -1,4 +1,5 @@
-// Fasl qoidasi: saytga yangi kirish har doim bahor; tanlangan fasl faqat shu tab sessiyasida (F5) saqlanadi.
+// Fasl qoidasi: birinchi kirishda bahor; keyin foydalanuvchi tanlagan fasl saqlanadi (yangi tabda ham),
+// intro ham o‘sha faslda chiqadi.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 class MemStorage {
@@ -37,7 +38,7 @@ describe('fasl sozlamasi', () => {
     session = new MemStorage();
   });
 
-  it('yangi kirishda bahor bo‘ladi', async () => {
+  it('birinchi kirishda bahor bo‘ladi', async () => {
     const s = await freshStore();
     expect(s.getSettings().season).toBe('spring');
   });
@@ -50,17 +51,17 @@ describe('fasl sozlamasi', () => {
     expect(s.getSettings().lang).toBe('en');
   });
 
-  it('yangi tab/kirishda yana bahor, boshqa sozlamalar esa qoladi', async () => {
+  it('yangi tab/kirishda ham tanlangan fasl qoladi', async () => {
     let s = await freshStore();
     s.setSettings({ season: 'winter', theme: 'dark' });
     session = new MemStorage(); // yangi sessiya
     s = await freshStore();
-    expect(s.getSettings().season).toBe('spring');
+    expect(s.getSettings().season).toBe('winter');
     expect(s.getSettings().theme).toBe('dark');
   });
 
-  it('localStorage’dagi eski fasl e’tiborga olinmaydi', async () => {
-    local.setItem('kadr.settings.v1', JSON.stringify({ lang: 'uz', theme: 'light', season: 'summer', effects: true, sound: true }));
+  it('noto‘g‘ri saqlangan fasl o‘rniga bahor', async () => {
+    local.setItem('kadr.settings.v1', JSON.stringify({ lang: 'uz', theme: 'light', season: 'monsoon', effects: true, sound: true }));
     const s = await freshStore();
     expect(s.getSettings().season).toBe('spring');
   });

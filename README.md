@@ -49,6 +49,13 @@ npm start          # backend + tayyor sayt bitta serverda → http://localhost:8
 - **Sozlamalar** (yuqoridagi ⚙): til — o‘zbek, ingliz, rus; sayt rejimi — kunduzgi/tungi; fasl — bahor, yoz, kuz, qish.
   Fasl tanlanganda orqa fon manzarasi almashadi va effekt chiqadi: qishda **qor yog‘adi**, kuzda **sariq barglar to‘kiladi**,
   bahorda **pushti sakura gulbarglari** uchadi, yozda oddiy. Aksent rang ham faslga moslashadi. Effektlarni o‘chirish mumkin.
+- **Profil** (`#/profil`, yuqoridagi ism/avatar tugmasi): login, obuna va chegirma, bronlar soni, avatar tanlash —
+  Higgsfield’da yaratilgan 7 ta estetik avatar (`public/media/avatars/`), tanlov brauzerda saqlanadi va menyuda ko‘rinadi.
+- **AI Agent menyusi faqat Pro obunada** ko‘rinadi: Bepul va Standard tarifda yo‘q, Pro faollashganda paydo bo‘ladi.
+- **Kursor effektlari**: har bir tugma/havola bosilganda bosilgan joydan dumaloq to‘lqin, kompyuterda kursor ortidan
+  silliq ergashuvchi halqa (tugma ustida kattalashadi, bosilganda siqiladi). Kod: `src/fx/pointer.ts`.
+- **Intro har faslda**: foydalanuvchi tanlagan fasl saqlanadi va intro o‘sha faslda chiqadi (bahor — sakura, yoz —
+  quyosh zarralari, kuz — sariq barglar, qish — qor). Videosiz 2.5D CSS animatsiya, qotmaydi.
 - **Tovushlar (SFX)**: tugma bosilganda “klik”, tanlashda (chip, sana, vaqt, fasl, tuman) “pop”, to‘lov/obuna/kirish
   muvaffaqiyatida va AI Agent javobida bildirishnoma tovushi, to‘lovdan keyin chek chiqqanda — alohida “chek” tovushi. Sozlamalarda “Tovushlar” bilan o‘chiriladi.
   Fayllar: `public/media/sfx/` (qisqartirilgan, mono MP3), kod: `src/sfx/sfx.ts` (Web Audio API).

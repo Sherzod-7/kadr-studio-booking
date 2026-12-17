@@ -7,6 +7,7 @@ import { Toaster } from './components/ui/Toast';
 import { useI18n } from './i18n';
 import { matchPath, useLocation } from './lib/router';
 import { AgentPage } from './pages/AgentPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { BookingsPage } from './pages/BookingsPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { GuidePage } from './pages/GuidePage';
@@ -55,6 +56,9 @@ function Shell() {
   } else if (path === '/obunalar') {
     page = <PlansPage />;
     section = 'plans';
+  } else if (path === '/profil') {
+    page = <ProfilePage />;
+    section = 'profile';
   } else if ((p = matchPath('/studiya/:id', path))) {
     page = <StudioPage key={p.id} id={p.id} />;
   } else if ((p = matchPath('/bron/:id', path))) {
@@ -69,6 +73,7 @@ function Shell() {
     plans: `${f.t('nav.plans')} — Kadr`,
     agent: `${f.t('nav.agent')} — Kadr`,
     guide: `${f.t('nav.guide')} — Kadr`,
+    profile: `${f.t('profile.title')} — Kadr`,
     other: `Kadr — ${f.t('brand.tagline')}`,
   };
 

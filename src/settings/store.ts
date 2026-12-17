@@ -1,7 +1,6 @@
 // Sayt sozlamalari: til, rejim (kunduzgi/tungi), fasl, fasl effektlari va interfeys tovushlari.
 // localStorage’da saqlanadi; o‘zgarganda <html> atributlari darhol yangilanadi.
-// Fasl bundan mustasno: saytga har yangi kirishda bahor bo‘ladi. Tanlangan fasl faqat shu
-// tab sessiyasida (sessionStorage) saqlanadi, shuning uchun F5 bosilganda o‘zgarmaydi.
+// Tanlangan fasl ham saqlanadi: keyingi kirishda sayt va intro o‘sha faslda ochiladi.
 import { useSyncExternalStore } from 'react';
 import type { Lang } from '../i18n/strings';
 
@@ -19,18 +18,8 @@ export interface Settings {
 }
 
 const KEY = 'kadr.settings.v1';
-const SEASON_KEY = 'kadr.season.session.v1';
-/** Saytga kirgandagi fasl — intro videosi ham shu fasl foniga tushadi. */
-export const ENTRY_SEASON: Season = 'spring';
-
-function loadSessionSeason(): Season | null {
-  try {
-    const v = window.sessionStorage.getItem(SEASON_KEY);
-    return SEASONS.includes(v as Season) ? (v as Season) : null;
-  } catch {
-    return null;
-  }
-}
+/** Birinchi kirishdagi fasl. Keyin foydalanuvchi tanlagani saqlanadi va intro ham o‘sha faslda chiqadi. */
+export const DEFAULT_SEASON: Season = 'spring';
 
 export function seasonForMonth(month: number): Season {
   if (month === 11 || month <= 1) return 'winter';
@@ -42,7 +31,7 @@ export function seasonForMonth(month: number): Season {
 function defaults(): Settings {
   const dark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  return { lang: 'uz', theme: dark ? 'dark' : 'light', season: ENTRY_SEASON, effects: !reduced, sound: true };
+  return { lang: 'uz', theme: dark ? 'dark' : 'light', season: DEFAULT_SEASON, effects: !reduced, sound: true };
 }
 
 function isSettings(v: unknown): v is Partial<Settings> {
@@ -52,7 +41,6 @@ function isSettings(v: unknown): v is Partial<Settings> {
 function load(): Settings {
   const base = defaults();
   if (typeof window === 'undefined') return base;
-  base.season = loadSessionSeason() ?? ENTRY_SEASON;
   try {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return base;
@@ -61,7 +49,7 @@ function load(): Settings {
     return {
       lang: parsed.lang === 'en' || parsed.lang === 'ru' || parsed.lang === 'uz' ? parsed.lang : base.lang,
       theme: parsed.theme === 'dark' || parsed.theme === 'light' ? parsed.theme : base.theme,
-      season: base.season, // localStorage’dagi eski fasl e’tiborga olinmaydi
+      season: SEASONS.includes(parsed.season as Season) ? (parsed.season as Season) : base.season,
       effects: typeof parsed.effects === 'boolean' ? parsed.effects : base.effects,
       sound: typeof parsed.sound === 'boolean' ? parsed.sound : base.sound,
     };
@@ -87,9 +75,7 @@ apply(state);
 export function setSettings(patch: Partial<Settings>) {
   state = { ...state, ...patch };
   try {
-    const { season, ...rest } = state;
-    window.localStorage.setItem(KEY, JSON.stringify(rest));
-    window.sessionStorage.setItem(SEASON_KEY, season);
+    window.localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
     /* xotirada qoladi */
   }

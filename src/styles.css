@@ -216,6 +216,45 @@ code, .mono { font-family: var(--mono); font-size: 0.92em; }
   100% { opacity: 0; transform: translate3d(var(--drift), 112vh, 0) rotate(540deg); }
 }
 
+/* ---- Faslga qarab: tuman rangi, quyosh va zarralar ---- */
+.intro[data-season='summer'] .intro__haze { background: linear-gradient(180deg, #f6fbff 0%, #e3f1fb 60%, #d5eaf6 100%); }
+.intro[data-season='autumn'] .intro__haze { background: linear-gradient(180deg, #fdf5ea 0%, #f7e6d0 60%, #efd9bd 100%); }
+.intro[data-season='winter'] .intro__haze { background: linear-gradient(180deg, #f7fafd 0%, #e9f0f7 60%, #dde7f1 100%); }
+.intro[data-season='autumn'] .intro__cloud { background: radial-gradient(closest-side, rgba(255, 250, 242, 0.98), rgba(255, 244, 228, 0.85) 45%, rgba(255, 244, 228, 0) 100%); }
+.intro[data-season='summer'] .intro__sun { background: radial-gradient(circle, rgba(255, 250, 220, 0.9) 0%, rgba(255, 236, 170, 0.35) 30%, transparent 62%); }
+.intro[data-season='autumn'] .intro__sun { background: radial-gradient(circle, rgba(255, 214, 150, 0.85) 0%, rgba(255, 170, 90, 0.3) 32%, transparent 62%); }
+.intro[data-season='winter'] .intro__sun { background: radial-gradient(circle, rgba(235, 245, 255, 0.7) 0%, rgba(210, 228, 250, 0.25) 30%, transparent 60%); }
+/* Kuz: sariq-to‘q sariq barglar (kattaroq, ko‘proq aylanadi) */
+.intro[data-season='autumn'] .intro__petal {
+  border-radius: 0 85% 0 85%; background: linear-gradient(135deg, #ffc65a, #e8742a 70%, #b8461d);
+  box-shadow: 0 1px 2px rgba(120, 50, 10, 0.25); scale: 1.5;
+}
+/* Qish: qor parchalari (yumaloq, oq, sekinroq) */
+.intro[data-season='winter'] .intro__petal {
+  border-radius: 50%; background: radial-gradient(circle, #fff 0%, #fff 45%, rgba(255, 255, 255, 0.6) 70%, transparent 72%);
+  box-shadow: none; scale: 0.6;
+}
+.intro[data-season='winter'] .intro__petal--d2 { scale: 0.9; }
+.intro[data-season='winter'].is-playing .intro__petal { animation-name: intro-snow; }
+@keyframes intro-snow {
+  0% { opacity: 0; transform: translate3d(0, 0, 0); }
+  10% { opacity: 0.95; }
+  85% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate3d(calc(var(--drift) * 0.5), 112vh, 0); }
+}
+/* Yoz: issiq havoda suzib yuruvchi yorug‘ zarralar (pastdan yuqoriga) */
+.intro[data-season='summer'] .intro__petal {
+  top: auto; bottom: -4%; border-radius: 50%; box-shadow: none; scale: 0.7;
+  background: radial-gradient(circle, rgba(255, 252, 230, 0.95) 0%, rgba(255, 236, 160, 0.6) 40%, transparent 70%);
+}
+.intro[data-season='summer'].is-playing .intro__petal { animation-name: intro-mote; animation-timing-function: ease-out; }
+@keyframes intro-mote {
+  0% { opacity: 0; transform: translate3d(0, 0, 0); }
+  20% { opacity: 0.85; }
+  80% { opacity: 0.6; }
+  100% { opacity: 0; transform: translate3d(calc(var(--drift) * 0.6), -70vh, 0); }
+}
+
 .intro__tint { position: absolute; inset: 0; background: var(--tint); opacity: 0; }
 .intro.is-playing .intro__tint { animation: intro-tint 1.3s ease forwards; animation-delay: calc(var(--intro-dur) - 1.4s); }
 .intro__title {
@@ -1191,4 +1230,81 @@ a.yt-pill { text-decoration: none; }
   .glass-paper { box-shadow: none; border: 1px solid #ccc; }
   .glass-paper::after { display: none; }
   * { animation: none !important; }
+}
+
+/* ---------------- kursor effektlari (src/fx/pointer.ts) ---------------- */
+.pfx { position: fixed; inset: 0; pointer-events: none; z-index: 2000; overflow: hidden; }
+/* Bosilgan joydan yoyiladigan dumaloq to‘lqin */
+.pfx__ripple {
+  position: absolute; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--accent) 75%, #fff);
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 28%, transparent) 0%, transparent 70%);
+  animation: pfx-ripple 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) forwards; will-change: transform, opacity;
+}
+@keyframes pfx-ripple { from { transform: scale(0.12); opacity: 0.95; } to { transform: scale(1); opacity: 0; } }
+/* Kursor ortidan ergashuvchi halqa */
+.pfx__ring { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity 0.25s ease; will-change: transform; }
+.pfx__ring.is-on { opacity: 1; }
+.pfx__ring-in {
+  position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  background: transparent; transform: scale(1);
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, border-color 0.2s ease;
+}
+.pfx__ring.is-hover .pfx__ring-in { transform: scale(1.45); background-color: color-mix(in srgb, var(--accent) 14%, transparent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.pfx__ring.is-down .pfx__ring-in { transform: scale(0.75); background-color: color-mix(in srgb, var(--accent) 26%, transparent); }
+html.intro-on .pfx__ring { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .pfx__ripple { animation-duration: 0.3s; } }
+
+/* ---------------- profil ---------------- */
+a.user-chip { color: inherit; text-decoration: none; transition: background-color 0.2s ease, transform 0.25s var(--spring, ease); }
+a.user-chip:hover { background: var(--chip-bg); }
+a.user-chip[aria-current='page'] { background: var(--chip-bg); box-shadow: inset 0 0 0 1px var(--line-soft); }
+.user-chip__avatar { overflow: hidden; }
+.user-chip__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.profile { display: grid; gap: 18px; padding-block: 8px 40px; }
+.profile__card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 22px; align-items: center; padding: 24px; border-radius: 28px; }
+.profile__card--pro { box-shadow: 0 0 0 1.5px rgba(232, 169, 58, 0.55), var(--shadow, 0 12px 40px rgba(0, 0, 0, 0.12)); }
+.profile__avatar {
+  width: 112px; height: 112px; border-radius: 50%; overflow: hidden; flex: none;
+  display: grid; place-items: center; font-size: 2.6rem; font-weight: 800; color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.7), 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+.profile__avatar img { width: 100%; height: 100%; object-fit: cover; }
+.profile__who h1 { font-size: clamp(1.5rem, 1.1rem + 1.5vw, 2.1rem); margin: 0 0 4px; }
+.profile__login { display: flex; align-items: center; gap: 6px; color: var(--muted); margin: 0 0 10px; }
+.profile__login strong { color: var(--ink); }
+.profile__plan { display: flex; align-items: center; gap: 10px; }
+.plan-badge { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 10px; border-radius: 8px; background: var(--chip-bg); border: 1px solid var(--line-soft); }
+.plan-badge--standard { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--accent); }
+.plan-badge--pro { background: linear-gradient(135deg, #f7d774, #e8a93a); color: #3a2500; border-color: transparent; }
+.profile__perks { margin: 8px 0 0; }
+.profile__actions { display: grid; gap: 10px; }
+.profile__actions .btn { justify-content: center; text-decoration: none; }
+.profile__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.profile__stat { display: grid; gap: 2px; padding: 16px 18px; border-radius: 20px; color: inherit; text-decoration: none; transition: transform 0.3s var(--spring, ease); }
+.profile__stat:hover { transform: translateY(-3px); }
+.profile__stat strong { font-size: 1.7rem; line-height: 1.1; }
+.profile__stat span { color: var(--muted); font-size: 0.9rem; }
+.profile__avatars { padding: 22px 24px; border-radius: 28px; }
+.profile__avatars h2 { margin: 0 0 4px; font-size: 1.15rem; }
+.avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 14px; margin-top: 16px; }
+.avatar-opt {
+  aspect-ratio: 1; border-radius: 50%; padding: 0; border: 0; overflow: hidden; cursor: pointer;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; font-size: 1.8rem; font-weight: 800;
+  box-shadow: 0 0 0 2px transparent, 0 6px 18px rgba(0, 0, 0, 0.12);
+  transition: transform 0.3s var(--spring, cubic-bezier(0.34, 1.56, 0.64, 1)), box-shadow 0.2s ease;
+}
+.avatar-opt img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar-opt:hover { transform: translateY(-3px) scale(1.04); }
+.avatar-opt.is-active { box-shadow: 0 0 0 3px var(--bg-solid, #fff), 0 0 0 6px var(--accent), 0 8px 22px rgba(0, 0, 0, 0.18); }
+.avatar-opt:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+@media (max-width: 720px) {
+  .profile__card { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .profile__login, .profile__plan { justify-content: center; }
+  .profile__actions { width: 100%; }
+  .profile__stats { gap: 8px; }
+  .profile__stat { padding: 12px; }
+  .profile__stat strong { font-size: 1.35rem; }
 }

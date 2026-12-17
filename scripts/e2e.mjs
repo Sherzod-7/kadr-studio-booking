@@ -77,6 +77,22 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
   const { ctx, page } = await newPage(1366, 900);
   await login(page, 'mehmon', 'mehmon123');
   check('Bepul tarifda reklama kartasi bor', (await page.locator('.ad-card').count()) === 1);
+  check('Bepul tarifda menyuda AI Agent yo‘q', (await page.locator('.nav-link[href="#/ai-agent"]').count()) === 0);
+  // Kursor effekti: tugma bosilganda dumaloq to‘lqin paydo bo‘ladi.
+  await page.click('.district-btn:has-text("Olmazor")');
+  check('Bosilganda dumaloq to‘lqin', (await page.locator('.pfx__ripple').count()) > 0);
+  await page.mouse.move(400, 300);
+  await page.waitForTimeout(150);
+  check('Kursor ortidan halqa ergashadi', await page.evaluate(() => document.querySelector('.pfx__ring')?.classList.contains('is-on') ?? false));
+  // Profil: avatar tanlash va menyuda ko‘rinishi.
+  await page.click('a.user-chip');
+  await page.waitForSelector('.profile__card');
+  check('Profil: login va tarif', (await page.innerText('.profile__login')).includes('mehmon') && (await page.innerText('.plan-badge')).length > 0);
+  await page.click('.avatar-opt[aria-label$="fox"]');
+  await page.waitForTimeout(200);
+  check('Profil: avatar menyuda ko‘rinadi', (await page.getAttribute('.user-chip__avatar img', 'src'))?.includes('fox') ?? false);
+  await page.goto(BASE);
+  await page.waitForSelector('.district-btn');
   await page.click('.district-btn:has-text("Chilonzor")');
   check('Chilonzor tanlansa 1 ta studiya', (await page.locator('.card').count()) === 1 && page.url().includes('hudud=chilonzor'));
   await page.click('.district-btn:has-text("Butun")');
@@ -187,6 +203,7 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
 {
   const { ctx, page } = await newPage(1366, 900);
   await login(page);
+  check('Pro tarifda menyuda AI Agent bor', (await page.locator('.nav-link[href="#/ai-agent"]').count()) === 1);
   await page.goto(`${BASE}#/ai-agent`);
   await page.waitForSelector('.preset-btn');
   check('AI Agent: 6 ta tayyor savol', (await page.locator('.preset-btn').count()) === 6);
@@ -317,9 +334,14 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
 }
 
 // ---------- Intro (2.5D, CSS): kompyuter va telefonda to‘xtamay oxirigacha ----------
-for (const [w, h] of [[1280, 720], [390, 844]]) {
+for (const [w, h, season] of [[1280, 720, 'spring'], [390, 844, 'winter']]) {
   const { ctx, page } = await newPage(w, h, { withIntro: true });
+  await ctx.addInitScript((se) => {
+    const s = JSON.parse(localStorage.getItem('kadr.settings.v1') || '{}');
+    localStorage.setItem('kadr.settings.v1', JSON.stringify({ ...s, season: se }));
+  }, season);
   await page.goto(BASE);
+  check(`Intro ${w}px: tanlangan fasl (${season})`, (await page.getAttribute('.intro', 'data-season')) === season);
   const started = await page.waitForSelector('.intro.is-playing', { timeout: 6000 }).then(() => true, () => false);
   await page.waitForTimeout(2500);
   const mid = await page.evaluate(() => document.querySelector('.intro')?.className ?? '');
