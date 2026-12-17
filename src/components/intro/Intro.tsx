@@ -29,17 +29,36 @@ function shouldPlay(): boolean {
 // Sahifa yuklanganda bir marta hisoblanadi (StrictMode ikki marta render qilsa ham o‘zgarmaydi).
 const PLAY_ON_LOAD = shouldPlay();
 
+type Phase = 'off' | 'play' | 'blocked' | 'leave';
+
 export function Intro() {
-  const [phase, setPhase] = useState<'off' | 'play' | 'leave'>(PLAY_ON_LOAD ? 'play' : 'off');
+  const [phase, setPhase] = useState<Phase>(PLAY_ON_LOAD ? 'play' : 'off');
   // Matn va parda animatsiyalari video haqiqatan boshlanganda yuradi (sekin internetda ham mos keladi).
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState<number | null>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const tried = useRef(false);
   const { t } = useI18n();
 
   const finish = useCallback(() => {
-    setPhase((p) => (p === 'play' ? 'leave' : p));
+    setPhase((p) => (p === 'play' || p === 'blocked' ? 'leave' : p));
   }, []);
+
+  // Brauzer avtomatik ijroni to‘xtatsa (masalan, telefonda quvvat tejash rejimi), intro yo‘qolib
+  // qolmaydi: poster va "Introni ko‘rish" tugmasi chiqadi, bosilganda video boshlanadi.
+  const start = useCallback(() => {
+    const v = video.current;
+    if (!v) return;
+    v.muted = true;
+    v.play().then(
+      () => setPhase((p) => (p === 'blocked' ? 'play' : p)),
+      (err: unknown) => {
+        const name = err instanceof DOMException ? err.name : '';
+        if (name === 'NotAllowedError') setPhase((p) => (p === 'play' ? 'blocked' : p));
+        else if (name !== 'AbortError') finish();
+      },
+    );
+  }, [finish]);
 
   useEffect(() => {
     if (phase !== 'leave') return;
@@ -48,22 +67,28 @@ export function Intro() {
   }, [phase]);
 
   useEffect(() => {
-    if (phase !== 'play') return;
+    if (phase !== 'play' || tried.current) return;
+    tried.current = true;
+    start();
+  }, [phase, start]);
+
+  useEffect(() => {
+    if (phase !== 'play' && phase !== 'blocked') return;
     document.documentElement.classList.add('intro-on');
     const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest('.intro__play')) return;
       if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') finish();
     };
     window.addEventListener('keydown', onKey);
-    const v = video.current;
-    // Avtomatik ijro bloklansa — introsiz davom etamiz.
-    v?.play().catch(finish);
-    // Video yuklanmay qolsa ham sayt "osilib" qolmasin.
-    const guard = window.setTimeout(finish, 15000);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.clearTimeout(guard);
-    };
+    return () => window.removeEventListener('keydown', onKey);
   }, [phase, finish]);
+
+  // Video umuman yuklanmasa ham sayt "osilib" qolmasin.
+  useEffect(() => {
+    if (phase !== 'play' || playing) return;
+    const guard = window.setTimeout(finish, 15000);
+    return () => window.clearTimeout(guard);
+  }, [phase, playing, finish]);
 
   useEffect(() => {
     if (phase === 'off') document.documentElement.classList.remove('intro-on');
@@ -73,7 +98,7 @@ export function Intro() {
 
   return (
     <div
-      className={`intro ${playing ? 'is-playing' : ''} ${phase === 'leave' ? 'is-leaving' : ''}`}
+      className={`intro ${playing ? 'is-playing' : ''} ${phase === 'blocked' ? 'is-blocked' : ''} ${phase === 'leave' ? 'is-leaving' : ''}`}
       style={duration ? ({ '--intro-dur': `${duration}s` } as React.CSSProperties) : undefined}
       role="presentation"
     >
@@ -101,6 +126,12 @@ export function Intro() {
         <span className="intro__word intro__word--thin">Studio</span>
       </div>
       <h1 className="sr-only">Kadr Studio</h1>
+      {phase === 'blocked' && (
+        <button type="button" className="intro__play" onClick={start}>
+          <span className="intro__play-icon" aria-hidden="true">▶</span>
+          {t('intro.play')}
+        </button>
+      )}
       <button type="button" className="intro__skip" data-sfx="none" onClick={finish}>
         {t('intro.skip')}
         <span aria-hidden="true"> →</span>
