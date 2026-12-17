@@ -180,6 +180,11 @@ function Particles({ season }: { season: Season }) {
     const frame = (now: number) => {
       const dt = Math.min(3, (now - last) / 16.67); // 60 fps ga nisbatan
       last = now;
+      // Intro ko‘rsatilayotganda (u butun ekranni yopadi) chizmaymiz — intro animatsiyasi silliq bo‘lsin.
+      if (document.documentElement.classList.contains('intro-on')) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       t += dt;
       ctx.clearRect(0, 0, w, h);
       for (let i = 0; i < list.length; i++) {

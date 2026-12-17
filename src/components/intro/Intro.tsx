@@ -46,14 +46,15 @@ function pickImage(): string {
 const IMG = PLAY_ON_LOAD ? pickImage() : '';
 
 /** Suratni sahifa ochilishi bilan yuklab, dekodlab qo‘yamiz — animatsiya boshlanganda kadr tushmasin. */
-const IMG_READY: Promise<void> | null = PLAY_ON_LOAD
-  ? (() => {
-      const img = new Image();
-      img.decoding = 'async';
-      img.src = IMG;
-      return img.decode().catch(() => (img.complete && img.naturalWidth ? undefined : Promise.reject(new Error('img'))));
-    })()
-  : null;
+/** Yaqin qatlam: o‘sha suratning pastki qismi (tepasi shaffof) — CSS mask’siz, tez chiziladi. */
+const NEAR = 'media/intro-near-1280.webp';
+function decode(src: string): Promise<void> {
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = src;
+  return img.decode().catch(() => (img.complete && img.naturalWidth ? undefined : Promise.reject(new Error(src))));
+}
+const IMG_READY: Promise<void> | null = PLAY_ON_LOAD ? Promise.all([decode(IMG), decode(NEAR)]).then(() => undefined) : null;
 IMG_READY?.catch(() => undefined);
 
 // Gulbarglar: joyi, o‘lchami, tezligi — har safar bir xil (tasodifiy son o‘rniga oddiy formula).
@@ -135,7 +136,7 @@ export function Intro() {
         {/* Uzoq qatlam: osmon, tog‘lar, ko‘l */}
         <div className="intro__far" style={photo} />
         {/* Yaqin qatlam: old tomondagi o‘tloq — tezroq ko‘tariladi, chuqurlik hissi beradi */}
-        <div className="intro__near" style={photo} />
+        <div className="intro__near" style={{ backgroundImage: `url(${NEAR})` }} />
         <div className="intro__sun" />
         {/* Bulutlar: kamera ularning orasidan o‘tib, pastga tushadi */}
         <div className="intro__haze" />

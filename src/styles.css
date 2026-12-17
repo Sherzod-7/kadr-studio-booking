@@ -163,13 +163,12 @@ code, .mono { font-family: var(--mono); font-size: 0.92em; }
 /* O‘tloq ekrandan pastda turadi va tezroq yuqoriga chiqadi (parallaks). */
 .intro__near {
   transform-origin: 50% 100%; transform: translate3d(0, 38%, 0) scale(1.5);
-  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 22%, transparent 40%);
-  mask-image: linear-gradient(to top, #000 0%, #000 22%, transparent 40%);
 }
 .intro.is-playing .intro__far { animation: intro-far var(--intro-dur) cubic-bezier(0.55, 0.05, 0.2, 1) forwards; }
 .intro.is-playing .intro__near { animation: intro-near var(--intro-dur) cubic-bezier(0.6, 0.02, 0.18, 1) forwards; }
 @keyframes intro-far { 0% { transform: translate3d(0, 4%, 0) scale(1.7); } 90%, 100% { transform: none; } }
-@keyframes intro-near { 0%, 8% { transform: translate3d(0, 38%, 0) scale(1.5); } 90%, 100% { transform: none; } }
+/* Oxirida yaqin qatlam uzoq qatlam bilan to‘liq ustma-ust tushgach, asta yo‘qoladi (fon bilan aynan bir xil bo‘lsin). */
+@keyframes intro-near { 0%, 8% { transform: translate3d(0, 38%, 0) scale(1.5); opacity: 1; } 88% { transform: none; opacity: 1; } 96%, 100% { transform: none; opacity: 0; } }
 
 .intro__sun {
   position: absolute; right: -6%; top: 22%; width: 46vmax; height: 46vmax; border-radius: 50%;
@@ -224,10 +223,10 @@ code, .mono { font-family: var(--mono); font-size: 0.92em; }
   font-family: var(--font); font-size: clamp(2.4rem, 1rem + 6.5vw, 7.5rem); line-height: 1; color: #fff;
   text-transform: uppercase; letter-spacing: 0.32em; padding-left: 0.32em; white-space: nowrap;
   text-shadow: 0 2px 30px rgba(20, 40, 70, 0.45), 0 0 2px rgba(20, 40, 70, 0.35);
-  opacity: 0; filter: blur(14px); transform: scale(1.08);
+  opacity: 0; transform: scale(1.12); will-change: transform, opacity;
 }
-/* Tor ekranda “KADR STUDIO” sig‘ishi uchun (harf oralig‘i animatsiyada 0,5em gacha kengayadi). */
-@media (max-width: 720px) { .intro__title { font-size: 5.4vw; } }
+/* Tor ekranda “KADR STUDIO” sig‘ishi uchun. */
+@media (max-width: 720px) { .intro__title { font-size: 6.4vw; } }
 .intro__word { font-weight: 700; }
 .intro__word--thin { font-weight: 250; }
 .intro.is-playing .intro__title { animation: intro-title 5s cubic-bezier(0.22, 1, 0.36, 1) 0.9s forwards; }
@@ -242,11 +241,12 @@ code, .mono { font-family: var(--mono); font-size: 0.92em; }
 .intro__skip:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 @keyframes intro-tint { to { opacity: 1; } }
 @keyframes intro-skip-in { to { opacity: 1; } }
+/* Faqat opacity va transform (blur/letter-spacing animatsiyasi har kadrda qayta chizdirardi). */
 @keyframes intro-title {
-  0% { opacity: 0; filter: blur(14px); transform: scale(1.08); letter-spacing: 0.5em; }
-  22% { opacity: 1; filter: blur(0); transform: scale(1); letter-spacing: 0.32em; }
-  72% { opacity: 1; filter: blur(0); transform: scale(0.985); letter-spacing: 0.3em; }
-  100% { opacity: 0; filter: blur(8px); transform: scale(0.96); letter-spacing: 0.28em; }
+  0% { opacity: 0; transform: scale(1.12); }
+  22% { opacity: 1; transform: scale(1); }
+  72% { opacity: 1; transform: scale(0.985); }
+  100% { opacity: 0; transform: scale(0.95); }
 }
 /* Intro paytida sahifani aylantirib bo‘lmaydi. */
 html.intro-on, html.intro-on body { overflow: hidden; }
