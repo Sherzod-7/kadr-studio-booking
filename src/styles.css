@@ -148,6 +148,44 @@ code, .mono { font-family: var(--mono); font-size: 0.92em; }
 .scene__particles { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
 .scene__particles--winter { filter: drop-shadow(0 0 2px rgba(120, 150, 190, 0.6)); }
 
+/* ---------------- kirish introsi ---------------- */
+/* Video sayt fonidagi surat bilan aynan bir xil kesiladi (inset -2% + cover), shuning uchun
+   oxirgi kadr fon ustiga chok bilinmay tushadi. */
+.intro { position: fixed; inset: 0; z-index: 1000; overflow: hidden; background: #cfe3f2; transition: opacity 0.9s ease; }
+.intro.is-leaving { opacity: 0; pointer-events: none; }
+.intro__video { position: absolute; inset: -2%; width: 104%; height: 104%; object-fit: cover; }
+.intro__tint { position: absolute; inset: 0; background: var(--tint); opacity: 0; }
+.intro.is-playing .intro__tint { animation: intro-tint 1.3s ease forwards; animation-delay: calc(var(--intro-dur, 8.6s) - 1.5s); }
+.intro__title {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 0.32em;
+  font-family: var(--font); font-size: clamp(2.4rem, 1rem + 6.5vw, 7.5rem); line-height: 1; color: #fff;
+  text-transform: uppercase; letter-spacing: 0.32em; padding-left: 0.32em; white-space: nowrap;
+  text-shadow: 0 2px 30px rgba(20, 40, 70, 0.45), 0 0 2px rgba(20, 40, 70, 0.35);
+  opacity: 0; filter: blur(14px); transform: scale(1.08);
+}
+.intro__word { font-weight: 700; }
+.intro__word--thin { font-weight: 250; }
+.intro.is-playing .intro__title { animation: intro-title 5.4s cubic-bezier(0.22, 1, 0.36, 1) 0.5s forwards; }
+.intro__skip {
+  position: absolute; right: clamp(16px, 3vw, 36px); bottom: clamp(16px, 3vw, 36px);
+  padding: 10px 18px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(15, 25, 40, 0.28); color: #fff; font: 600 0.9rem/1 var(--font); letter-spacing: 0.04em;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); cursor: pointer;
+  opacity: 0; animation: intro-skip-in 0.6s ease 1.2s forwards;
+}
+.intro__skip:hover { background: rgba(15, 25, 40, 0.45); }
+.intro__skip:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@keyframes intro-tint { to { opacity: 1; } }
+@keyframes intro-skip-in { to { opacity: 1; } }
+@keyframes intro-title {
+  0% { opacity: 0; filter: blur(14px); transform: scale(1.08); letter-spacing: 0.5em; }
+  22% { opacity: 1; filter: blur(0); transform: scale(1); letter-spacing: 0.32em; }
+  72% { opacity: 1; filter: blur(0); transform: scale(0.985); letter-spacing: 0.3em; }
+  100% { opacity: 0; filter: blur(8px); transform: scale(0.96); letter-spacing: 0.28em; }
+}
+/* Intro paytida sahifani aylantirib bo‘lmaydi. */
+html.intro-on, html.intro-on body { overflow: hidden; }
+
 #root { position: relative; z-index: 1; min-height: 100vh; display: flex; flex-direction: column; }
 main { flex: 1; outline: none; padding-bottom: 40px; }
 .page-enter { animation: page-fade 0.45s ease both; }

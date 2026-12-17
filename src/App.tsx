@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useSession, verifySession } from './auth/auth';
 import { Header, type Section } from './components/Header';
+import { Intro } from './components/intro/Intro';
 import { SeasonScene } from './components/season/SeasonScene';
 import { Toaster } from './components/ui/Toast';
 import { useI18n } from './i18n';
@@ -26,6 +27,7 @@ export function App() {
       <SeasonScene />
       {session ? <Shell /> : <LoginPage />}
       <Toaster />
+      <Intro />
     </>
   );
 }

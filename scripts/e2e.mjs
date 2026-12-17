@@ -29,6 +29,8 @@ async function newPage(width, height, extra = {}) {
       return orig.apply(this, a);
     };
   });
+  // Intro videosi faqat birinchi kirishda chiqadi; testlarda uni o‘tkazib yuboramiz.
+  await ctx.addInitScript(() => sessionStorage.setItem('kadr.intro.seen.v1', '1'));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('Failed to load resource') && errors.push(m.text()));
