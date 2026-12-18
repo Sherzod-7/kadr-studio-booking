@@ -20,6 +20,17 @@ export function CatalogPage() {
   const dq = query.get('hudud') ?? '';
   const district = DISTRICTS.some((d) => d.id === dq) ? dq : '';
 
+  // Xarita endi studiyalar ro‘yxatidan pastda: tuman tanlanganda natijaga yuqoriga suriladi.
+  const pickDistrict = (id: string) => {
+    setFilters({ district: id });
+    requestAnimationFrame(() =>
+      document.querySelector('.result-count')?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'start',
+      }),
+    );
+  };
+
   const setFilters = (next: { type?: TypeFilter; district?: string }) => {
     const nt = next.type ?? type;
     const nd = next.district ?? district;
@@ -64,47 +75,6 @@ export function CatalogPage() {
 
       <TypeChips type={type} onType={(v) => setFilters({ type: v })} />
 
-      <section className="map-section glass bounce-in" aria-labelledby="map-title">
-        <div className="map-section__head">
-          <div>
-            <h2 id="map-title">
-              <Icon name="pin" size={20} /> {f.t('catalog.mapTitle')}
-            </h2>
-            <p className="muted">{f.t('catalog.mapHint')}</p>
-          </div>
-        </div>
-        <div className="map-section__body">
-          <Suspense fallback={<div className="tmap tmap--loading">{f.t('common.loading')}</div>}>
-            <TashkentMap
-              mode="districts"
-              studios={list}
-              counts={counts}
-              selected={district}
-              onSelect={(id) => setFilters({ district: id })}
-              label={f.t('catalog.mapTitle')}
-            />
-          </Suspense>
-          <div className="district-list" role="group" aria-label={f.t('catalog.district')}>
-            <button type="button" className="district-btn" aria-pressed={!district} onClick={() => setFilters({ district: '' })}>
-              <span>{f.t('catalog.mapReset')}</span>
-              <span className="district-btn__count">{byType.length}</span>
-            </button>
-            {withStudios.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                className="district-btn"
-                aria-pressed={district === d.id}
-                onClick={() => setFilters({ district: district === d.id ? '' : d.id })}
-              >
-                <span>{d.name[f.lang]}</span>
-                <span className="district-btn__count">{counts[d.id] ?? 0}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
       <p className="result-count" role="status">
         {list.length > 0 ? f.t('catalog.count', { n: list.length }) : f.t('catalog.none')}
       </p>
@@ -134,6 +104,47 @@ export function CatalogPage() {
           </button>
         </div>
       )}
+
+      <section className="map-section glass bounce-in" aria-labelledby="map-title">
+        <div className="map-section__head">
+          <div>
+            <h2 id="map-title">
+              <Icon name="pin" size={20} /> {f.t('catalog.mapTitle')}
+            </h2>
+            <p className="muted">{f.t('catalog.mapHint')}</p>
+          </div>
+        </div>
+        <div className="map-section__body">
+          <Suspense fallback={<div className="tmap tmap--loading">{f.t('common.loading')}</div>}>
+            <TashkentMap
+              mode="districts"
+              studios={list}
+              counts={counts}
+              selected={district}
+              onSelect={(id) => pickDistrict(id)}
+              label={f.t('catalog.mapTitle')}
+            />
+          </Suspense>
+          <div className="district-list" role="group" aria-label={f.t('catalog.district')}>
+            <button type="button" className="district-btn" aria-pressed={!district} onClick={() => pickDistrict('')}>
+              <span>{f.t('catalog.mapReset')}</span>
+              <span className="district-btn__count">{byType.length}</span>
+            </button>
+            {withStudios.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                className="district-btn"
+                aria-pressed={district === d.id}
+                onClick={() => pickDistrict(district === d.id ? '' : d.id)}
+              >
+                <span>{d.name[f.lang]}</span>
+                <span className="district-btn__count">{counts[d.id] ?? 0}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

@@ -18,7 +18,7 @@ const FILES: Record<Sfx, string> = {
   receipt: 'media/sfx/receipt.mp3',
 };
 /** Har bir tovushning balandligi (0–1): sayt ovozi bezovta qilmasin. */
-const GAIN: Record<Sfx, number> = { click: 0.32, pop: 0.4, success: 0.45, message: 0.38, receipt: 0.5 };
+const GAIN: Record<Sfx, number> = { click: 0.2, pop: 0.26, success: 0.3, message: 0.25, receipt: 0.34 };
 
 type Ctx = AudioContext;
 let ctx: Ctx | null = null;

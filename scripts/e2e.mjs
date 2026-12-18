@@ -2,7 +2,10 @@
 // Oldin: npm run build && npm start (backend + tayyor sayt → http://localhost:8787/).
 // Kompyuterda Google Chrome o‘rnatilgan bo‘lishi kerak.
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+// Windows’da ham to‘g‘ri yo‘l (URL.pathname “/C:/…” beradi).
+const UNLOCK = fileURLToPath(new URL('../server/unlock.mjs', import.meta.url));
 import { mkdir } from 'node:fs/promises';
 
 const BASE = process.argv[2] ?? 'http://localhost:8787/';
@@ -353,7 +356,7 @@ for (const [w, h, season] of [[1280, 720, 'spring'], [390, 844, 'winter']]) {
 
 // ---------- 7. 5 ta xatodan keyin blok ----------
 {
-  execFileSync(process.execPath, [new URL('../server/unlock.mjs', import.meta.url).pathname]);
+  execFileSync(process.execPath, [UNLOCK]);
   const { ctx, page } = await newPage(1280, 800);
   await page.goto(BASE);
   await page.fill('#login-name', 'sherzod');
@@ -371,7 +374,7 @@ for (const [w, h, season] of [[1280, 720, 'spring'], [390, 844, 'winter']]) {
   check('Blok: sahifa yangilansa ham saqlanadi, to‘g‘ri parol ham o‘tmaydi', await page.isDisabled('button[type=submit]'));
   const r = await page.evaluate(() => fetch('api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: 'sherzod', password: 'Kadr2026!' }) }).then((x) => x.status));
   check('Blok: API ham 423 qaytaradi', r === 423, String(r));
-  execFileSync(process.execPath, [new URL('../server/unlock.mjs', import.meta.url).pathname]);
+  execFileSync(process.execPath, [UNLOCK]);
   await page.reload();
   await page.waitForTimeout(500);
   check('Blok: npm run unlock dan keyin ochiladi', !(await page.isVisible('.login__lock')));

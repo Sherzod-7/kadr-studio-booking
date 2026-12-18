@@ -1308,3 +1308,4 @@ a.user-chip[aria-current='page'] { background: var(--chip-bg); box-shadow: inset
   .profile__stat { padding: 12px; }
   .profile__stat strong { font-size: 1.35rem; }
 }
+.result-count { scroll-margin-top: 120px; }
