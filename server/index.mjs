@@ -14,7 +14,8 @@
 import { createServer } from 'node:http';
 import { createHash, createHmac, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -294,7 +295,12 @@ const MIME = {
   '.woff2': 'font/woff2',
   '.json': 'application/json',
   '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+  '.mp3': 'audio/mpeg',
 };
+
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg', '.txt', '.mjs']);
+const gzCache = new Map();
 
 async function serveStatic(req, res, path) {
   if (!existsSync(DIST)) return send(res, 404, 'dist/ topilmadi. Avval: npm run build', { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -338,6 +344,18 @@ async function serveStatic(req, res, path) {
       });
       if (req.method === 'HEAD') return res.end();
       return createReadStream(file, { start, end }).pipe(res);
+    }
+    // Matnli fayllar (HTML, JS, CSS, JSON, SVG) gzip bilan siqilib, xotirada saqlanadi:
+    // har so‘rovda diskdan o‘qish va qayta siqish shart emas (yuklama testida aniqlangan yaxshilanish).
+    if (COMPRESSIBLE.has(extname(file)) && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) {
+      const key = `${file}:${info.mtimeMs}`;
+      let gz = gzCache.get(key);
+      if (!gz) {
+        gz = gzipSync(await readFile(file), { level: 9 });
+        gzCache.set(key, gz);
+      }
+      res.writeHead(200, { 'Content-Type': type, 'Content-Encoding': 'gzip', 'Content-Length': gz.length, Vary: 'Accept-Encoding', 'Cache-Control': cache });
+      return res.end(req.method === 'HEAD' ? undefined : gz);
     }
     res.writeHead(200, { 'Content-Type': type, 'Content-Length': info.size, 'Accept-Ranges': 'bytes', 'Cache-Control': cache });
     if (req.method === 'HEAD') return res.end();
