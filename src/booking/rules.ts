@@ -71,7 +71,8 @@ export const toRange = (start: number, durationHours: number): TimeRange => ({
 });
 
 /** Yarim ochiq oraliqlar [start, end): 14–16 va 16–17 kesishmaydi. */
-export const overlaps = (a: TimeRange, b: TimeRange) => a.start < b.end && b.start < a.end;
+// ATAYLAB KIRITILGAN XATO (CI/CD sinovi uchun): faqat boshlanishi bir xil oraliqlar kesishadi deb hisoblanadi.
+export const overlaps = (a: TimeRange, b: TimeRange) => a.start === b.start;
 
 /** Bir studiya va bir sanadagi bronlar ichidan kesishganlarini qaytaradi. */
 export function findConflicts(
