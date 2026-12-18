@@ -1,5 +1,11 @@
 # Kadr — foto va video studiyalarni bron qilish (demo)
 
+[![CI](https://github.com/Sherzod-7/kadr-studio-booking/actions/workflows/ci.yml/badge.svg?branch=redesign-liquid-glass)](https://github.com/Sherzod-7/kadr-studio-booking/actions/workflows/ci.yml)
+[![CD](https://github.com/Sherzod-7/kadr-studio-booking/actions/workflows/cd.yml/badge.svg?branch=redesign-liquid-glass)](https://github.com/Sherzod-7/kadr-studio-booking/actions/workflows/cd.yml)
+
+**Loyiha kodi: P05** · SWE25-102-A · Zinatdinov Sherzod · Sayt: <https://sherzod-7.github.io/kadr-studio-booking/>
+· Hujjatlar va diagrammalar: [`docs/`](docs/README.md)
+
 Toshkentdagi foto, video va podkast studiyalarini soatbay bron qilish sayti: login, fasl manzarasi
 ustidagi “liquid glass” dizayn, Toshkent xaritasi, demo to‘lov (Click, bank kartasi, Google Pay) va QR kodli elektron chek.
 
@@ -132,6 +138,15 @@ npm run images -- --remote         # siqmasdan, to‘g‘ridan-to‘g‘ri CDN h
 ```
 
 Surat yuklanmasa, loyiha ichidagi chizma (`public/studios/`) ko‘rsatiladi.
+
+### CI/CD (GitHub Actions)
+
+- **CI** (`.github/workflows/ci.yml`) — har bir push va PR: `npm ci` → `npm test` → `npm run build` → brauzer testlari
+  (`npm start` + `npm run e2e`). Birorta qadam xato bersa, ish to‘xtaydi; reliz paketi (`dist/`) faqat muvaffaqiyatda saqlanadi.
+- **CD** (`.github/workflows/cd.yml`) — `redesign-liquid-glass` ga push yoki `release/**` tarmog‘i: test darvozasi →
+  gh-pages ga nashr → saytdagi `version.txt` bo‘yicha smoke test. Test o‘tmasa, nashr bajarilmaydi.
+- **Rollback**: `git push origin <eski-commit>:refs/heads/release/rollback-<sha>` — CD o‘sha versiyani qayta nashr qiladi.
+  Batafsil: [`docs/README.md`](docs/README.md).
 
 ### Tekshiruvlar
 
