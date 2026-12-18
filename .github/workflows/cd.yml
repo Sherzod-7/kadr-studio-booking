@@ -1,7 +1,8 @@
 # CD — sinovdan o‘tgan paketni GitHub Pages’ga (gh-pages tarmog‘i) joylaydi.
 # Ishga tushish hodisalari:
 #   • redesign-liquid-glass tarmog‘iga push — joriy versiya nashri;
-#   • release-* yoki rollback-* tegi — aynan o‘sha commitni nashr qilish (avvalgi versiyaga qaytish);
+#   • release/** tarmog‘i — aynan o‘sha commitni nashr qilish (masalan, avvalgi versiyaga qaytish:
+#     git push origin <eski-commit>:refs/heads/release/rollback-<sha>);
 #   • qo‘lda (Actions → CD → Run workflow) — istalgan ref.
 # Tartib: test darvozasi → reliz paketi → nashr → saytni tekshirish (smoke test).
 # Test darvozasi o‘tmasa, nashr bosqichi BAJARILMAYDI (reliz to‘xtaydi).
@@ -9,8 +10,7 @@ name: CD
 
 on:
   push:
-    branches: [redesign-liquid-glass]
-    tags: ['release-*', 'rollback-*']
+    branches: [redesign-liquid-glass, 'release/**']
   workflow_dispatch:
     inputs:
       ref:
