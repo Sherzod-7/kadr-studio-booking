@@ -57,6 +57,10 @@ npm start          # backend + tayyor sayt bitta serverda → http://localhost:8
   bahorda **pushti sakura gulbarglari** uchadi, yozda oddiy. Aksent rang ham faslga moslashadi. Effektlarni o‘chirish mumkin.
 - **Profil** (`#/profil`, yuqoridagi ism/avatar tugmasi): login, obuna va chegirma, bronlar soni, avatar tanlash —
   Higgsfield’da yaratilgan 7 ta estetik avatar (`public/media/avatars/`), tanlov brauzerda saqlanadi va menyuda ko‘rinadi.
+- **Sahifalar orasida oqib o‘tuvchi panellar** (`src/fx/pageMorph.ts`, View Transitions API): boshqa sahifaga o‘tilganda
+  shisha panellar yo‘qolmaydi — har biri yangi sahifadagi joyiga suzib boradi, o‘lchami va shakli o‘zgaradi.
+  Studiya kartasining rasmi galereyaga, bron qatori chekka “uchadi”. Brauzer qo‘llamasa, “Effektlar” o‘chiq yoki
+  tizimda harakat kamaytirilgan bo‘lsa — oddiy almashish.
 - **AI Agent menyusi faqat Pro obunada** ko‘rinadi: Bepul va Standard tarifda yo‘q, Pro faollashganda paydo bo‘ladi.
 - **Kursor effektlari**: har bir tugma/havola bosilganda bosilgan joydan dumaloq to‘lqin, kompyuterda kursor ortidan
   silliq ergashuvchi halqa (tugma ustida kattalashadi, bosilganda siqiladi). Kod: `src/fx/pointer.ts`.

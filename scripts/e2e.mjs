@@ -128,6 +128,40 @@ const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollW
   await ctx.close();
 }
 
+// ---------- 2b. Sahifalar orasida panellar oqib o‘tadi (View Transitions) ----------
+{
+  const { ctx, page } = await newPage(1280, 800);
+  await login(page);
+  await page.evaluate(() => {
+    window.__vt = [];
+    const orig = document.startViewTransition.bind(document);
+    document.startViewTransition = (cb) => {
+      const t = orig(cb);
+      t.ready.then(() => {
+        window.__vt.push(document.getAnimations().map((a) => a.effect?.pseudoElement || '').filter((x) => x.startsWith('::view-transition-group(')));
+      });
+      return t;
+    };
+  });
+  await page.click('.card__link >> nth=0');
+  await page.waitForSelector('#bron');
+  await page.waitForFunction(() => !document.documentElement.classList.contains('vt-run'), null, { timeout: 5000 });
+  const groups = await page.evaluate(() => window.__vt[0] || []);
+  check('Morf: katalog → studiya o‘tishi animatsiyali', groups.length > 0, groups.join(' '));
+  check('Morf: karta rasmi galereyaga uchadi', groups.some((g) => g.includes('m-studio-')));
+  const left = await page.evaluate(() => ({ el: [...document.querySelectorAll('[style*="view-transition"]')].map((e) => e.className + ':' + e.getAttribute('style')), vt: document.documentElement.classList.contains('vt-run') }));
+  check('Morf: tugagach nomlar tozalanadi', left.el.length === 0 && !left.vt, JSON.stringify(left));
+  check('Morf: yangi sahifa ishlaydi (slot bosiladi)', await page.locator('.slot').first().isVisible());
+  // Effektlar o‘chiq bo‘lsa — animatsiyasiz oddiy almashish
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('kadr.settings.v1') || '{}'); s.effects = false; localStorage.setItem('kadr.settings.v1', JSON.stringify(s)); });
+  await page.reload();
+  await page.evaluate(() => { window.__n = 0; const o = document.startViewTransition.bind(document); document.startViewTransition = (cb) => { window.__n++; return o(cb); }; });
+  await page.click('a[href="#/obunalar"]');
+  await page.waitForTimeout(500);
+  check('Morf: “Effektlar” o‘chiq bo‘lsa ishlamaydi', (await page.evaluate(() => window.__n)) === 0);
+  await ctx.close();
+}
+
 // ---------- 3. Bron: rad etish → taklif → to‘lov (karta) → chek ----------
 {
   const { ctx, page } = await newPage(1366, 900);

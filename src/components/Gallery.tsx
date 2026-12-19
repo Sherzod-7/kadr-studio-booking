@@ -16,6 +16,7 @@ export function Gallery({ studio }: { studio: Studio }) {
     <section className="gallery" aria-label={t('studio.photos')}>
       <div
         className="gallery__stage glass"
+        data-morph={`studio-${studio.id}`}
         onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
         onTouchEnd={(e) => {
           if (touchX.current === null) return;

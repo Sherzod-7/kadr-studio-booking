@@ -1,6 +1,7 @@
 // Kichik hash-router: '#/studiya/yorug-loft?sana=2026-11-26'.
 // Hash tanlangani uchun build istalgan statik hostingda server sozlamasisiz ishlaydi.
 import { useSyncExternalStore } from 'react';
+import { morphTo } from '../fx/pageMorph';
 
 export interface Location {
   path: string;
@@ -21,7 +22,12 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
-window.addEventListener('hashchange', emit);
+// Boshqa sahifaga o‘tilganda shisha panellar yangi joyiga “oqib” o‘tadi (fx/pageMorph).
+window.addEventListener('hashchange', () => {
+  const next = read();
+  if (next.path !== current.path) morphTo(emit);
+  else emit();
+});
 
 export function useLocation(): Location {
   return useSyncExternalStore(

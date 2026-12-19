@@ -10,7 +10,7 @@ export function StudioCard({ studio, priority, index }: { studio: Studio; priori
   return (
     <li className="card glass bounce-in" style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}>
       <a className="card__link" href={href(`/studiya/${studio.id}`)}>
-        <div className="card__media-wrap">
+        <div className="card__media-wrap" data-morph={`studio-${studio.id}`}>
           <StudioImage
             image={studio.images[0]}
             alt={`${studio.name} — ${f.t(`type.${studio.type}`)}`}

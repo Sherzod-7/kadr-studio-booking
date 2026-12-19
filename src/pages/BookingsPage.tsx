@@ -99,7 +99,7 @@ function BookingItem({ booking, past = false, index }: { booking: Booking; past?
   const studio = getStudio(booking.studioId);
   const [confirming, setConfirming] = useState(false);
   return (
-    <li className="booking-item glass bounce-in" style={{ animationDelay: `${Math.min(index, 6) * 60}ms` }}>
+    <li className="booking-item glass bounce-in" data-morph={`booking-${booking.id}`} style={{ animationDelay: `${Math.min(index, 6) * 60}ms` }}>
       {studio && <StudioImage image={studio.images[0]} alt="" sizes="112px" className="booking-item__media" />}
       <div className="booking-item__body">
         <a className="booking-item__title" href={href(`/studiya/${booking.studioId}`)}>

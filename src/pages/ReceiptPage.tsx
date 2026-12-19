@@ -82,7 +82,7 @@ export function ReceiptPage({ id }: { id: string }) {
           </p>
         </div>
       ) : (
-        <article className="receipt glass-paper bounce-in" aria-labelledby="receipt-title">
+        <article className="receipt glass-paper bounce-in" aria-labelledby="receipt-title" data-morph={`booking-${booking.id}`}>
           <header className="receipt__head">
             <div className="receipt__brand">
               <span className="logo__mark" aria-hidden="true" />

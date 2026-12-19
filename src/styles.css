@@ -1309,3 +1309,25 @@ a.user-chip[aria-current='page'] { background: var(--chip-bg); box-shadow: inset
   .profile__stat strong { font-size: 1.35rem; }
 }
 .result-count { scroll-margin-top: 120px; }
+
+/* ---------------- sahifalar orasida oqib o‘tuvchi panellar (View Transitions) ---------------- */
+.site-header { view-transition-name: site-header; }
+::view-transition-group(site-header) { animation: none; }
+::view-transition-group(root) { animation-duration: 0.42s; }
+/* yangi sahifadagi kirish animatsiyalari o‘tish paytida takrorlanmasin */
+.vt-run main.page-enter, .vt-run .bounce-in, .vt-run .pop-in { animation: none !important; }
+::view-transition-group(*.morph) {
+  animation-duration: 0.62s;
+  animation-timing-function: cubic-bezier(0.3, 1.25, 0.45, 1);
+  border-radius: var(--r-lg);
+  overflow: clip;
+}
+::view-transition-old(*.morph),
+::view-transition-new(*.morph) {
+  width: 100%; height: 100%;
+  object-fit: cover; object-position: top center;
+}
+::view-transition-old(*.morph) { animation: vt-out 0.22s ease both; }
+::view-transition-new(*.morph) { animation: vt-in 0.34s 0.1s ease both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; } }
