@@ -1,0 +1,192 @@
+[
+ {
+  "n": 1,
+  "title": "Hisobga kirish va sozlamalar",
+  "scenes": [
+   {
+    "shot": "title",
+    "text": "Kadr saytiga xush kelibsiz! Bu videoda hisobga kirish va sayt sozlamalarini ko‘rib chiqamiz."
+   },
+   {
+    "shot": "login",
+    "text": "Saytga kirish uchun login va parolni yozing."
+   },
+   {
+    "shot": "settings",
+    "text": "Yuqori o‘ng burchakdagi tishli g‘ildirak — bu sozlamalar. Bu yerda saytning tilini tanlaysiz: o‘zbek, ingliz yoki rus. Kunduzgi va tungi rejim ham shu yerda."
+   },
+   {
+    "shot": "season",
+    "text": "Fasllardan birini tanlang: bahor, yoz, kuz yoki qish. Orqa fon manzarasi o‘zgaradi. Qishda qor yog‘adi, kuzda sariq barglar to‘kiladi, bahorda esa sakura gulbarglari uchadi."
+   },
+   {
+    "shot": "outro",
+    "text": "Keyingi videoda studiya va hududni tanlashni ko‘rsatamiz."
+   }
+  ]
+ },
+ {
+  "n": 2,
+  "title": "Studiya va hududni tanlash",
+  "scenes": [
+   {
+    "shot": "title",
+    "text": "Ushbu videoda o‘zingizga mos studiyani qanday topishni ko‘rsatamiz."
+   },
+   {
+    "shot": "catalog",
+    "text": "Bosh sahifada studiya turini tanlang: fotostudiya, videostudiya yoki podkast."
+   },
+   {
+    "shot": "map",
+    "text": "Pastda Toshkent xaritasi bor. Tuman belgisini bossangiz, xarita o‘sha hududga yaqinlashadi va shu tumandagi studiyalar ko‘rsatiladi. Xarita yonidagi tugmalar orqali ham tanlash mumkin."
+   },
+   {
+    "shot": "cards",
+    "text": "Studiya kartasida narx, tuman va asosiy xususiyat yozilgan. Batafsil ko‘rish uchun kartani bosing."
+   },
+   {
+    "shot": "studio",
+    "text": "Studiya sahifasida suratlar, jihozlar, manzil va xaritadagi joylashuv bor."
+   },
+   {
+    "shot": "outro",
+    "text": "Keyingi videoda vaqtni band qilishni o‘rganamiz."
+   }
+  ]
+ },
+ {
+  "n": 3,
+  "title": "Vaqtni band qilish",
+  "scenes": [
+   {
+    "shot": "title",
+    "text": "Endi studiyada vaqtni qanday band qilishni ko‘rib chiqamiz."
+   },
+   {
+    "shot": "slots",
+    "text": "O‘ng tomondagi panelda avval sanani, keyin boshlanish vaqtini tanlang. Bo‘sh vaqtlar oq, band vaqtlar esa qizil rangda belgilangan."
+   },
+   {
+    "shot": "summary",
+    "text": "Davomiylikni tanlang: bir, ikki yoki uch soat. Pastda vaqt oralig‘i va jami narx darhol ko‘rinadi. Obunangiz bo‘lsa, chegirma ham hisoblanadi."
+   },
+   {
+    "shot": "conflict",
+    "text": "Agar tanlagan vaqtingiz boshqa bron bilan to‘qnash kelsa, sayt buni aytadi va eng yaqin bo‘sh vaqtlarni taklif qiladi. Taklifni bossangiz, vaqt o‘zi o‘zgaradi."
+   },
+   {
+    "shot": "outro",
+    "text": "So‘ng “Bron qilish” tugmasini bosing. To‘lovni keyingi videoda ko‘rsatamiz."
+   }
+  ]
+ },
+ {
+  "n": 4,
+  "title": "To‘lov qilish",
+  "scenes": [
+   {
+    "shot": "title",
+    "text": "Bu videoda bron uchun to‘lov qilishni ko‘rsatamiz."
+   },
+   {
+    "shot": "form",
+    "text": "Avval ismingiz, familiyangiz va telefon raqamingizni yozing, keyin “Keyingisi” tugmasini bosing."
+   },
+   {
+    "shot": "card",
+    "text": "To‘lovning uch xil usuli bor. Bank kartasi bilan to‘lash uchun 16 xonali karta raqamini va amal qilish muddatini kiriting."
+   },
+   {
+    "shot": "click",
+    "text": "Click orqali to‘lashda telefon raqamingizga SMS kod yuboriladi. Kodni kiritib, to‘lovni tasdiqlaysiz."
+   },
+   {
+    "shot": "gpay",
+    "text": "Google Pay esa saqlangan karta bilan bir bosishda to‘lash imkonini beradi."
+   },
+   {
+    "shot": "outro",
+    "text": "Eslatma: bu demo sayt, haqiqiy pul yechilmaydi."
+   }
+  ]
+ },
+ {
+  "n": 5,
+  "title": "Elektron chek va Bronlarim",
+  "scenes": [
+   {
+    "shot": "title",
+    "text": "Endi to‘lovdan keyin nima bo‘lishini ko‘ramiz."
+   },
+   {
+    "shot": "receipt",
+    "text": "To‘lov muvaffaqiyatli o‘tgach, elektron chek chiqadi. Unda chek raqami, studiya, sana, vaqt va to‘langan summa yozilgan."
+   },
+   {
+    "shot": "qr",
+    "text": "Chek pastida QR kod bor. Uni skanerlab chekni tekshirish mumkin. Chekni chop etish ham mumkin."
+   },
+   {
+    "shot": "bookings",
+    "text": "Barcha bronlaringiz “Bronlarim” bo‘limida saqlanadi. U yerdan chekni qayta ochish yoki bronni bekor qilish mumkin."
+   },
+   {
+    "shot": "outro",
+    "text": "Keyingi videoda obunani faollashtirishni ko‘rsatamiz."
+   }
+  ]
+ },
+ {
+  "n": 6,
+  "title": "Obunani faollashtirish",
+  "scenes": [
+   {
+    "shot": "title",
+    "text": "Obuna har bir bronga chegirma beradi. Keling, uni faollashtiramiz."
+   },
+   {
+    "shot": "plans",
+    "text": "Obunalar bo‘limida uchta tarif bor: Bepul, Standard va Pro. Standard besh foiz, Pro esa o‘n foiz chegirma beradi va AI Agentni ochadi."
+   },
+   {
+    "shot": "license",
+    "text": "Faollashtirish uchun litsenziya kodini kiriting va “Faollashtirish” tugmasini bosing."
+   },
+   {
+    "shot": "activated",
+    "text": "Tarif darhol yoqiladi. Yuqoridagi nishon o‘zgaradi va chegirma barcha bronlarga o‘zi qo‘llanadi."
+   },
+   {
+    "shot": "outro",
+    "text": "Keyingi videoda Pro obunadagi AI Agent bilan tanishamiz."
+   }
+  ]
+ },
+ {
+  "n": 7,
+  "title": "AI Agent",
+  "scenes": [
+   {
+    "shot": "title",
+    "text": "Pro obunasi egalari uchun AI Agent bo‘limi bor."
+   },
+   {
+    "shot": "presets",
+    "text": "Yuqorida tayyor savollar turibdi: qaysi studiya portret uchun yaxshi, ertaga bo‘sh vaqt bormi, Pro bilan qancha tejaysiz va boshqalar."
+   },
+   {
+    "shot": "typing",
+    "text": "Savolni bosing. Agent bir zum o‘ylaydi…"
+   },
+   {
+    "shot": "answer",
+    "text": "…va javobni yozib beradi. Javob ostidagi tugma orqali studiya sahifasiga darhol o‘tishingiz mumkin."
+   },
+   {
+    "shot": "outro",
+    "text": "Kadr bilan studiya topish oson. Omad!"
+   }
+  ]
+ }
+]

@@ -1,0 +1,62 @@
+# CI — har bir push va pull request’da kodni tekshiradi:
+#   1) npm ci  2) birlik testlari (Vitest)  3) yig‘ish (TypeScript + Vite)
+#   4) brauzer testlari (Playwright + Chrome, lokal Node.js serverda).
+# Birorta qadam xato bersa, ish to‘xtaydi va CD (nashr) boshlanmaydi.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test va yig'ish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Paketlarni o'rnatish
+        run: npm ci
+
+      - name: Birlik testlari (Vitest)
+        run: npm test -- --reporter=verbose
+
+      - name: Yig'ish (TypeScript + Vite) — reliz paketi dist/
+        run: npm run build
+
+      - name: Brauzer testlari (Playwright + Chrome)
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          npm start > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8787/api/health && break; sleep 1; done
+          npm run e2e
+
+      - name: Reliz paketini saqlash
+        if: success()
+        uses: actions/upload-artifact@v6
+        with:
+          name: dist-${{ github.sha }}
+          path: dist/
+          retention-days: 30
+
+      - name: Brauzer testi skrinshotlari
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: e2e-screenshots-${{ github.sha }}
+          path: /tmp/kadr-shots/
+          if-no-files-found: ignore
+          retention-days: 14

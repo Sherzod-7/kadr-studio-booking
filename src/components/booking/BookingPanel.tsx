@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { PLAN_DISCOUNT, useSession } from '../../auth/auth';
+import { invalidMessage } from '../../booking/messages';
 import { bookingRepository } from '../../booking/repository';
 import {
   ALLOWED_DURATIONS,
@@ -6,21 +8,24 @@ import {
   toRange,
   validateRequest,
   type BookingDecision,
+  type BookingRequest,
   type TimeRange,
 } from '../../booking/rules';
-import { invalidMessage } from '../../booking/messages';
 import type { Studio } from '../../data/studios';
 import { useBusy, useNow } from '../../hooks/useBookings';
+import { useI18n } from '../../i18n';
 import { addDays, isValidISODate, toISODate, type ISODate } from '../../lib/dates';
-import { formatDateFriendly, formatDuration, formatPrice, formatRange, formatTime } from '../../lib/format';
-import { href, navigate, replace, useLocation } from '../../lib/router';
+import { href, replace, useLocation } from '../../lib/router';
+import { CheckoutModal } from '../checkout/CheckoutModal';
+import { Icon } from '../ui/Icon';
 import { DatePicker } from './DatePicker';
 import { TimeGrid } from './TimeGrid';
 
 const DAYS_AHEAD = 14;
 
+type Conflict = Extract<BookingDecision, { status: 'conflict' }>;
 type Result =
-  | { kind: 'conflict'; decision: Extract<BookingDecision, { status: 'conflict' }> }
+  | { kind: 'conflict'; decision: Conflict }
   | { kind: 'invalid'; message: string }
   | { kind: 'error'; message: string };
 
@@ -37,9 +42,12 @@ function defaultDate(studio: Studio, now: Date): ISODate {
 }
 
 export function BookingPanel({ studio }: { studio: Studio }) {
+  const f = useI18n();
   const now = useNow();
   const today = toISODate(now);
   const { query } = useLocation();
+  const session = useSession();
+  const percent = PLAN_DISCOUNT[session?.user.plan ?? 'free'];
 
   // Boshlang‘ich tanlov URL’dan olinadi — sahifa yangilansa ham saqlanadi.
   const [date, setDate] = useState<ISODate>(() => {
@@ -54,7 +62,9 @@ export function BookingPanel({ studio }: { studio: Studio }) {
   const [result, setResult] = useState<Result | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [checkout, setCheckout] = useState<BookingRequest | null>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
 
   const busy = useBusy(studio.id, date);
   const dates = useMemo(() => Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(today, i)), [today]);
@@ -63,20 +73,16 @@ export function BookingPanel({ studio }: { studio: Studio }) {
   useEffect(() => {
     // Bron tasdiqlanib natija sahifasiga o‘tilgan bo‘lsa, URL’ga tegmaymiz.
     if (!window.location.hash.startsWith(`#/studiya/${studio.id}`)) return;
-    replace(
-      href(`/studiya/${studio.id}`, {
-        sana: date,
-        vaqt: start !== null ? formatTime(start) : undefined,
-        soat: duration,
-      }),
-    );
+    replace(href(`/studiya/${studio.id}`, { sana: date, vaqt: start !== null ? f.time(start) : undefined, soat: duration }));
+    // f.time tilga bog‘liq emas — faqat qiymatlar o‘zgarganda yozamiz.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studio.id, date, start, duration]);
 
   // Sana o‘zgarganda tanlangan soat yangi kunda band yoki o‘tgan bo‘lsa — tozalanadi.
   useEffect(() => {
     if (start === null || !busy) return;
-    const st = slotState(studio, date, start, busy, now);
-    if (st !== 'free') setStart(null);
+    if (slotState(studio, date, start, busy, now) !== 'free') setStart(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, busy]);
 
   const clearFeedback = () => {
@@ -85,25 +91,31 @@ export function BookingPanel({ studio }: { studio: Studio }) {
   };
 
   const range: TimeRange | null = start !== null ? toRange(start, duration) : null;
-  const total = studio.pricePerHour * duration;
-  const invalid =
-    start !== null ? validateRequest({ studioId: studio.id, date, start, durationHours: duration }, studio, now) : null;
+  const subtotal = studio.pricePerHour * duration;
+  const total = subtotal - Math.round((subtotal * percent) / 100);
+  const invalid = start !== null ? validateRequest({ studioId: studio.id, date, start, durationHours: duration }, studio, now) : null;
   const canSubmit = start !== null && !invalid && !submitting;
 
+  const showConflict = (decision: Conflict) => {
+    setResult({ kind: 'conflict', decision });
+    requestAnimationFrame(() => resultRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+  };
+
+  // 1-qadam: vaqt hali bo‘shligini tekshiramiz, keyin to‘lov oynasini ochamiz.
   async function submit() {
     if (start === null) return;
+    const req: BookingRequest = { studioId: studio.id, date, start, durationHours: duration };
     setSubmitting(true);
     setNotice(null);
     try {
-      const res = await bookingRepository.create({ studioId: studio.id, date, start, durationHours: duration });
-      if (res.status === 'accepted' && res.booking) {
-        navigate(href(`/bron/${res.booking.id}`));
-        return;
-      }
-      if (res.status === 'conflict') setResult({ kind: 'conflict', decision: res });
-      else if (res.status === 'invalid') setResult({ kind: 'invalid', message: invalidMessage(res.code, studio, res.range) });
+      const res = await bookingRepository.check(req);
+      if (res.status === 'accepted') {
+        setResult(null);
+        setCheckout(req);
+      } else if (res.status === 'conflict') showConflict(res);
+      else setResult({ kind: 'invalid', message: invalidMessage(f, res.code, studio, res.range) });
     } catch {
-      setResult({ kind: 'error', message: 'Bronni saqlab bo‘lmadi. Qayta urinib ko‘ring.' });
+      setResult({ kind: 'error', message: f.t('booking.err.save') });
     } finally {
       setSubmitting(false);
     }
@@ -112,20 +124,20 @@ export function BookingPanel({ studio }: { studio: Studio }) {
   function applySuggestion(s: TimeRange) {
     setStart(s.start);
     setResult(null);
-    setNotice(`Vaqt ${formatRange(s.start, s.end)} ga o‘zgartirildi. Studiya, sana va davomiylik o‘sha-o‘sha. Endi “Bron qilish” tugmasini bosing.`);
+    setNotice(f.t('booking.changed', { range: f.range(s.start, s.end) }));
     requestAnimationFrame(() => submitRef.current?.focus());
   }
 
   return (
-    <section className="booking" id="bron" aria-labelledby="bron-title" tabIndex={-1}>
+    <section className="booking glass" id="bron" aria-labelledby="bron-title" tabIndex={-1}>
       <div className="booking__head">
-        <h2 id="bron-title">Vaqt tanlash</h2>
+        <h2 id="bron-title">{f.t('booking.title')}</h2>
         <p className="price">
-          <strong>{formatPrice(studio.pricePerHour)}</strong> <span>/ soat</span>
+          <strong>{f.price(studio.pricePerHour)}</strong> <span>{f.t('common.perHour')}</span>
         </p>
       </div>
       <p className="booking__hours">
-        Ish vaqti: {formatTime(studio.openHour * 60)}–{formatTime(studio.closeHour * 60)}
+        <Icon name="clock" size={16} /> {f.t('booking.hours', { from: f.time(studio.openHour * 60), to: f.time(studio.closeHour * 60) })}
       </p>
 
       <DatePicker
@@ -151,10 +163,10 @@ export function BookingPanel({ studio }: { studio: Studio }) {
       />
 
       <fieldset className="field">
-        <legend className="field__label">Davomiylik</legend>
-        <div className="segmented">
+        <legend className="field__label">{f.t('booking.duration')}</legend>
+        <div className="seg seg--3">
           {ALLOWED_DURATIONS.map((d) => (
-            <label key={d} className="segmented__item">
+            <label key={d} className="seg__item">
               <input
                 type="radio"
                 name="duration"
@@ -165,100 +177,95 @@ export function BookingPanel({ studio }: { studio: Studio }) {
                   clearFeedback();
                 }}
               />
-              <span>{formatDuration(d)}</span>
+              <span>{f.duration(d)}</span>
             </label>
           ))}
         </div>
       </fieldset>
 
-      <div className="summary" aria-live="polite">
+      <div className="summary glass-inset" aria-live="polite">
         {range ? (
           <>
-            <p className="summary__date">{formatDateFriendly(date, now)}</p>
+            <p className="summary__date">{f.dateFriendly(date, now)}</p>
             <p className="summary__main">
-              {formatRange(range.start, range.end)} · {formatPrice(total)}
+              {f.range(range.start, range.end)} · {f.price(total)}
             </p>
             <p className="summary__calc">
-              {formatDuration(duration)} × {formatPrice(studio.pricePerHour)}
+              {f.duration(duration)} × {f.price(studio.pricePerHour)}
+              {percent > 0 && (
+                <span className="summary__discount">
+                  {' '}
+                  · {f.t('booking.discountNote', { plan: session?.user.plan === 'pro' ? 'Pro' : 'Standard', p: percent })}
+                </span>
+              )}
             </p>
           </>
         ) : (
-          <p className="summary__empty">Bo‘sh vaqtni tanlang — oraliq va jami narx shu yerda chiqadi.</p>
+          <p className="summary__empty">{f.t('booking.empty')}</p>
         )}
         {invalid && range && (
           <p className="inline-warning" role="status">
-            {invalidMessage(invalid, studio, range)}
+            {invalidMessage(f, invalid, studio, range)}
           </p>
         )}
         {notice && <p className="inline-note">{notice}</p>}
       </div>
 
-      <button ref={submitRef} type="button" className="btn btn--primary btn--block" disabled={!canSubmit} onClick={submit}>
-        {submitting ? 'Tekshirilmoqda…' : 'Bron qilish'}
+      <button ref={submitRef} type="button" className="btn btn--primary btn--block btn--lg" disabled={!canSubmit} onClick={submit}>
+        {submitting ? f.t('booking.checking') : f.t('booking.submit')}
       </button>
 
       {result && (
-        <div className={`result result--${result.kind}`} role="alert">
+        <div ref={resultRef} className={`result result--${result.kind} pop-in`} role="alert">
           {result.kind === 'conflict' ? (
-            <ConflictMessage
-              decision={result.decision}
-              duration={duration}
-              pricePerHour={studio.pricePerHour}
-              onPick={applySuggestion}
-            />
+            <ConflictMessage decision={result.decision} duration={duration} total={total} onPick={applySuggestion} />
           ) : (
             <p>{result.message}</p>
           )}
         </div>
       )}
+
+      <CheckoutModal
+        open={checkout !== null}
+        onClose={() => setCheckout(null)}
+        studio={studio}
+        request={checkout}
+        onConflict={(d) => {
+          setResult(null);
+          setNotice(f.t('checkout.slotTaken'));
+          showConflict(d);
+        }}
+      />
     </section>
   );
 }
 
-function ConflictMessage({
-  decision,
-  duration,
-  pricePerHour,
-  onPick,
-}: {
-  decision: Extract<BookingDecision, { status: 'conflict' }>;
-  duration: number;
-  pricePerHour: number;
-  onPick: (r: TimeRange) => void;
-}) {
+function ConflictMessage({ decision, duration, total, onPick }: { decision: Conflict; duration: number; total: number; onPick: (r: TimeRange) => void }) {
+  const f = useI18n();
   const { range, conflicts, suggestions } = decision;
-  const busyText = conflicts.map((c) => formatRange(c.start, c.end)).join(', ');
+  const busyText = conflicts.map((c) => f.range(c.start, c.end)).join(', ');
   return (
     <>
       <p className="result__title">
-        <span aria-hidden="true">✕ </span>Bron rad etildi: bu vaqt band
+        <span aria-hidden="true">✕ </span>
+        {f.t('booking.conflict.title')}
       </p>
-      <p>
-        Siz tanlagan <strong>{formatRange(range.start, range.end)}</strong> vaqti band oraliq bilan kesishadi:{' '}
-        <strong>{busyText}</strong> allaqachon bron qilingan.
-      </p>
+      <p>{f.t('booking.conflict.text', { range: f.range(range.start, range.end), busy: busyText })}</p>
       {suggestions.length > 0 ? (
         <>
-          <p className="result__sub">{formatDuration(duration)}lik eng yaqin bo‘sh vaqt:</p>
+          <p className="result__sub">{f.t('booking.conflict.sub', { d: f.duration(duration) })}</p>
           <div className="suggestions">
             {suggestions.map((s, i) => (
-              <button
-                key={s.start}
-                type="button"
-                className={`btn ${i === 0 ? 'btn--secondary' : 'btn--ghost'} suggestion`}
-                onClick={() => onPick(s)}
-              >
-                <span className="suggestion__time">{formatRange(s.start, s.end)}</span>
-                <span className="suggestion__price">{formatPrice(pricePerHour * duration)}</span>
-                {i === 0 && <span className="suggestion__tag">Eng yaqin</span>}
+              <button key={s.start} type="button" className={`btn ${i === 0 ? 'btn--secondary' : 'btn--ghost'} suggestion`} onClick={() => onPick(s)}>
+                <span className="suggestion__time">{f.range(s.start, s.end)}</span>
+                <span className="suggestion__price">{f.price(total)}</span>
+                {i === 0 && <span className="suggestion__tag">{f.t('booking.nearest')}</span>}
               </button>
             ))}
           </div>
         </>
       ) : (
-        <p className="result__sub">
-          Bu kunda {formatDuration(duration)}lik bo‘sh vaqt qolmagan. Boshqa kunni yoki qisqaroq davomiylikni tanlang.
-        </p>
+        <p className="result__sub">{f.t('booking.conflict.none', { d: f.duration(duration) })}</p>
       )}
     </>
   );

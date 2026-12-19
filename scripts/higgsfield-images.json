@@ -1,0 +1,64 @@
+{
+  "base": "https://d8j0ntlcm91z4.cloudfront.net/user_3FfFMcxuWu6uXZR4HDi7g8UYDXM/",
+  "backgrounds": {
+    "summer": "hf_20261215_111248_a057ceca-41b5-4f2d-87a9-8e4284fd28ed.png",
+    "spring": "hf_20261215_111424_3581a19c-2b89-4993-b194-2431bc8819a4.png",
+    "autumn": "hf_20261215_111423_434f627c-368b-4b61-90b7-ee93417cb56e.png",
+    "winter": "hf_20261215_111424_cd2f7c8a-e55b-4749-8a6b-773632e875f2.png"
+  },
+  "studios": {
+    "yorug-loft": [
+      "hf_20261215_111246_ec7a85b8-6874-4e02-b3ac-4e0c94db4f74.png",
+      "hf_20261215_111205_1ad11216-2d7d-4215-9d33-ce2b31f63b25.png",
+      "hf_20261215_111205_15340d41-2bac-4e75-b119-2000df1a91f7.png"
+    ],
+    "siklorama": [
+      "hf_20261215_111247_5a941c3b-098a-4911-a0f0-3b3763af2562.png",
+      "hf_20261215_111248_92203f0c-af24-4495-b43a-45261096bec3.png",
+      "hf_20261215_111204_fbe8f445-7349-4ee6-9d41-3e5af33a0559.png"
+    ],
+    "kadr-sahna": [
+      "hf_20261215_111206_5e8d3a4f-f8f0-472c-950c-409def177de1.png",
+      "hf_20261215_111425_03704125-d406-463d-a781-491a7b4fcd09.png",
+      "hf_20261215_111545_2e4ec9a1-663e-4b76-82b0-a74c4075e722.png"
+    ],
+    "neon-box": [
+      "hf_20261215_111546_7a87f487-1b39-4ef3-b4c4-e1c1c68e0337.png",
+      "hf_20261215_111545_9a026aac-ff86-47ba-bd98-595888ff9d48.png"
+    ],
+    "sado-podkast": [
+      "hf_20261215_111616_9ce8fb55-77f7-49c3-992f-9b7370250966.png",
+      "hf_20261215_111615_e65bc784-41c8-48a1-9147-28aba6401282.png",
+      "hf_20261215_111615_666e5321-d67b-4851-8846-608e779ce1a1.png"
+    ],
+    "suhbat-xonasi": [
+      "hf_20261215_111614_e69e94eb-a666-435a-b98c-77c466e0f331.png",
+      "hf_20261215_111823_6a0959d5-2bef-403c-bd5a-1688d8a3daa0.png",
+      "hf_20261215_111824_a6de806e-f46a-4861-bfb5-bcc8f7b3c723.png"
+    ],
+    "bahor-studio": [
+      "hf_20261216_100951_fe8570d3-1968-4d31-832f-688060fbb1c0.png",
+      "hf_20261216_101041_f6c0118f-bf50-430e-b078-a6309018761c.png"
+    ],
+    "retro-xona": [
+      "hf_20261216_101040_fd66d1ef-c38f-4fba-8006-fe31beafebf5.png",
+      "hf_20261216_101038_d66f9dc0-7d3d-4de6-b50c-1b25bfdec23c.png"
+    ],
+    "katta-pavilyon": [
+      "hf_20261216_101037_ba962b05-2ad0-425c-90a8-1a7d2d2135fd.png",
+      "hf_20261216_101123_7cc81b76-24ba-4d8f-826e-3ce5263f9934.png"
+    ],
+    "tam-studio": [
+      "hf_20261216_101122_86a3cbc3-3488-4abf-b2be-c719c0b6ead7.png",
+      "hf_20261216_101123_cdfff34d-1656-4c2d-9d0e-047c02e25fec.png"
+    ],
+    "ovoz-uyi": [
+      "hf_20261216_101124_829b8080-b107-4f48-83ec-f45c8b02af6b.png",
+      "hf_20261216_100950_128c1429-81c5-4427-9abf-803777353c15.png"
+    ],
+    "tom-terasa": [
+      "hf_20261216_100951_8b402cbb-4021-4862-a3c2-c0246cc311fc.png",
+      "hf_20261216_100950_97a60817-dfe7-4b8d-be0b-1c15ad41abab.png"
+    ]
+  }
+}

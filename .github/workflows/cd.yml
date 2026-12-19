@@ -1,0 +1,108 @@
+# CD — sinovdan o‘tgan paketni GitHub Pages’ga (gh-pages tarmog‘i) joylaydi.
+# Ishga tushish hodisalari:
+#   • redesign-liquid-glass tarmog‘iga push — joriy versiya nashri;
+#   • release/** tarmog‘i — aynan o‘sha commitni nashr qilish (masalan, avvalgi versiyaga qaytish:
+#     git push origin <eski-commit>:refs/heads/release/rollback-<sha>);
+#   • qo‘lda (Actions → CD → Run workflow) — istalgan ref.
+# Tartib: test darvozasi → reliz paketi → nashr → saytni tekshirish (smoke test).
+# Test darvozasi o‘tmasa, nashr bosqichi BAJARILMAYDI (reliz to‘xtaydi).
+name: CD
+
+on:
+  push:
+    branches: [redesign-liquid-glass, 'release/**']
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Nashr qilinadigan commit, teg yoki tarmoq (bo'sh — joriy)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: false
+
+env:
+  SITE_URL: https://sherzod-7.github.io/kadr-studio-booking/
+
+jobs:
+  gate:
+    name: 1. Test darvozasi
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      sha: ${{ steps.ref.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - id: ref
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Birlik testlari
+        run: npm test
+      - name: Reliz paketi (dist/)
+        run: npm run build
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-${{ steps.ref.outputs.sha }}
+          path: dist/
+          retention-days: 30
+
+  deploy:
+    name: 2. Nashr (gh-pages)
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: release-${{ needs.gate.outputs.sha }}
+          path: dist
+      - name: gh-pages tarmog'iga joylash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ needs.gate.outputs.sha }}
+        run: |
+          git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ghp
+          find ghp -mindepth 1 -maxdepth 1 ! -name .git ! -name .nojekyll ! -name studios -exec rm -rf {} +
+          cp -r dist/. ghp/
+          touch ghp/.nojekyll
+          echo "$SHA" > ghp/version.txt
+          cd ghp
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "CD: nashr ${SHA::7} (${GITHUB_REF_NAME})" || echo "O'zgarish yo'q"
+          git push origin gh-pages
+
+  verify:
+    name: 3. Saytni tekshirish (smoke test)
+    needs: [gate, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Yangi versiya saytda ochilishini kutish
+        env:
+          SHA: ${{ needs.gate.outputs.sha }}
+        run: |
+          for i in $(seq 1 40); do
+            got=$(curl -sf "${SITE_URL}version.txt?nocache=$RANDOM" || true)
+            if [ "$got" = "$SHA" ]; then echo "Saytda versiya: $got"; break; fi
+            echo "Kutilmoqda ($i): '$got' != '$SHA'"; sleep 15
+          done
+          [ "$got" = "$SHA" ]
+      - name: Asosiy sahifa va fayllar
+        run: |
+          html=$(curl -sf "$SITE_URL")
+          echo "$html" | grep -q '<div id="root">'
+          js=$(echo "$html" | grep -o 'assets/index-[^"]*\.js' | head -1)
+          curl -sf -o /dev/null -w "JS %{http_code} %{size_download} bayt\n" "${SITE_URL}${js}"
+          curl -sf -o /dev/null -w "Fon %{http_code}\n" "${SITE_URL}media/bg-spring-1280.webp"
+          curl -sf -o /dev/null -w "Avatar %{http_code}\n" "${SITE_URL}media/avatars/cat.webp"

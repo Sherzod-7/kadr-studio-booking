@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { IMAGE_WIDTHS, type GeneratedImage } from '../data/images.generated';
+import type { StudioPhoto } from '../data/studios';
 
-const BASE = `${import.meta.env.BASE_URL}studios/`;
+const BASE = import.meta.env.BASE_URL;
+const resolve = (src: string) => (/^https?:/.test(src) ? src : `${BASE}${src}`);
 
 interface Props {
-  image: GeneratedImage;
+  image: StudioPhoto;
   alt: string;
   /** Birinchi ko‘rinadigan suratlar uchun true: darhol, yuqori ustuvorlik bilan yuklanadi. */
   priority?: boolean;
@@ -13,19 +14,20 @@ interface Props {
 }
 
 /**
- * 4:3 nisbatli joy oldindan ajratiladi (karta sakramaydi), rang + 16 px xira surat
- * yuklanguncha fon bo‘lib turadi, haqiqiy surat ekran kengligiga mos o‘lchamda keladi.
+ * 4:3 joy oldindan ajratiladi (karta sakramaydi), surat kelguncha asosiy rang ko‘rinadi.
+ * Higgsfield surati yuklanmasa, loyihadagi zaxira chizma ko‘rsatiladi.
  */
 export function StudioImage({ image, alt, priority = false, sizes, className = '' }: Props) {
   const [loaded, setLoaded] = useState(false);
-  const srcSet = IMAGE_WIDTHS.map((w) => `${BASE}${image.file}-${w}.webp ${w}w`).join(', ');
+  const [failed, setFailed] = useState(false);
+  const useFallback = failed && !!image.fallback;
+  const src = useFallback ? resolve(image.fallback!) : resolve(image.src);
+  const srcSet = !useFallback && image.srcSet ? image.srcSet.split(', ').map((p) => resolve(p)).join(', ') : undefined;
   return (
-    <div
-      className={`media ${loaded ? 'is-loaded' : ''} ${className}`}
-      style={{ backgroundColor: image.color, backgroundImage: `url(${image.lqip})` }}
-    >
+    <div className={`media ${loaded ? 'is-loaded' : ''} ${className}`} style={{ backgroundColor: image.color }}>
       <img
-        src={`${BASE}${image.file}-800.webp`}
+        key={src}
+        src={src}
         srcSet={srcSet}
         sizes={sizes}
         width={1200}
@@ -35,6 +37,12 @@ export function StudioImage({ image, alt, priority = false, sizes, className = '
         fetchPriority={priority ? 'high' : 'auto'}
         decoding="async"
         onLoad={() => setLoaded(true)}
+        onError={() => {
+          if (!failed) {
+            setFailed(true);
+            setLoaded(false);
+          }
+        }}
         ref={(el) => {
           // keshdan darhol kelgan suratlar uchun
           if (el?.complete && el.naturalWidth > 0 && !loaded) setLoaded(true);

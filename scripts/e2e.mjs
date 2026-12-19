@@ -1,9 +1,14 @@
 // Brauzerdagi tekshiruvlar: node scripts/e2e.mjs [URL]
-// Oldin: npm run build && npm run preview. Kompyuterda Google Chrome o‘rnatilgan bo‘lishi kerak.
+// Oldin: npm run build && npm start (backend + tayyor sayt → http://localhost:8787/).
+// Kompyuterda Google Chrome o‘rnatilgan bo‘lishi kerak.
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+// Windows’da ham to‘g‘ri yo‘l (URL.pathname “/C:/…” beradi).
+const UNLOCK = fileURLToPath(new URL('../server/unlock.mjs', import.meta.url));
 import { mkdir } from 'node:fs/promises';
 
-const BASE = process.argv[2] ?? 'http://localhost:4173/';
+const BASE = process.argv[2] ?? 'http://localhost:8787/';
 const SHOTS = process.env.SHOTS ?? '/tmp/kadr-shots';
 await mkdir(SHOTS, { recursive: true });
 
@@ -13,263 +18,405 @@ const check = (name, ok, extra = '') => {
   console.log(`${ok ? '✓' : '✗'} ${name}${extra ? ` — ${extra}` : ''}`);
 };
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
-const ctxOpts = { locale: 'uz-UZ', timezoneId: 'Asia/Tashkent', hasTouch: true };
+const browser = await chromium.launch({ channel: 'chrome', headless: true, executablePath: process.env.CHROME_PATH });
 const errors = [];
 
 async function newPage(width, height, extra = {}) {
-  const ctx = await browser.newContext({ ...ctxOpts, viewport: { width, height }, ...extra });
+  const { withIntro: _withIntro, ...ctxExtra } = extra;
+  const ctx = await browser.newContext({ locale: 'uz-UZ', timezoneId: 'Asia/Tashkent', viewport: { width, height }, ...ctxExtra });
+  // SFX’ni sanash uchun: har bir chalingan tovush window.__sfx ni oshiradi.
+  await ctx.addInitScript(() => {
+    const orig = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...a) {
+      window.__sfx = (window.__sfx ?? 0) + 1;
+      (window.__sfxDur ??= []).push(Math.round((this.buffer?.duration ?? 0) * 10) / 10);
+      return orig.apply(this, a);
+    };
+  });
+  // Intro videosi faqat birinchi kirishda chiqadi; testlarda uni o‘tkazib yuboramiz (intro testidan tashqari).
+  if (!extra.withIntro) await ctx.addInitScript(() => sessionStorage.setItem('kadr.intro.seen.v1', '1'));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && !m.text().includes('Failed to load resource') && errors.push(m.text()));
   return { ctx, page };
 }
 
+async function login(page, user = 'sherzod', pass = 'Kadr2026!') {
+  await page.goto(BASE);
+  await page.fill('#login-name', user);
+  await page.fill('#login-pass', pass);
+  await page.click('button[type=submit]');
+  await page.waitForSelector('.hero');
+}
+
 const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-const columns = (page) =>
-  page.evaluate(() => getComputedStyle(document.querySelector('.grid')).gridTemplateColumns.split(' ').length);
-const norm = (s) => s.replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
 
-// ---------- 1. Katalog: kengliklar ----------
-for (const [w, h, cols] of [
-  [360, 740, 1],
-  [768, 1024, 2],
-  [1440, 900, 3],
-]) {
-  const { ctx, page } = await newPage(w, h);
+// ---------- 1. Login ----------
+{
+  const { ctx, page } = await newPage(1366, 900);
   await page.goto(BASE);
-  await page.waitForSelector('.card');
-  await page.waitForFunction(() => [...document.querySelectorAll('.card img')].slice(0, 2).every((i) => i.complete));
-  check(`${w}px: gorizontal skroll yo‘q (katalog)`, await noHScroll(page));
-  check(`${w}px: ${cols} ustun`, (await columns(page)) === cols, `topildi ${await columns(page)}`);
-  const firstImgTop = await page.locator('.card').first().evaluate((el) => el.getBoundingClientRect().top);
-  check(`${w}px: birinchi studiya birinchi ekranda`, firstImgTop < h * 0.6, `karta yuqorisi ${Math.round(firstImgTop)}px`);
-  await page.screenshot({ path: `${SHOTS}/catalog-${w}.png`, fullPage: false });
-
-  await page.goto(`${BASE}#/studiya/yorug-loft`);
-  await page.waitForSelector('.booking');
-  check(`${w}px: gorizontal skroll yo‘q (studiya)`, await noHScroll(page));
-  if (w === 360) {
-    const ctaVisible = await page.locator('.studio__cta').isVisible();
-    const ctaTop = await page.locator('.studio__cta').evaluate((el) => el.getBoundingClientRect().top);
-    check('360px: “Vaqt tanlash” tugmasi ko‘rinadi', ctaVisible, `yuqorisi ${Math.round(ctaTop)}px`);
-    check('360px: pastki yopishqoq panel bor', await page.locator('.sticky-cta').isVisible());
-  }
-  if (w === 1440) {
-    const [g, a] = await Promise.all([
-      page.locator('.gallery').evaluate((el) => el.getBoundingClientRect().left),
-      page.locator('.studio__aside').evaluate((el) => el.getBoundingClientRect().left),
-    ]);
-    check('1440px: galereya chapda, bron paneli o‘ngda', g < a, `galereya ${Math.round(g)}, panel ${Math.round(a)}`);
-  }
-  await page.screenshot({ path: `${SHOTS}/studio-${w}.png`, fullPage: true });
-  await ctx.close();
-}
-
-// ---------- 2. Filtrlar ----------
-{
-  const { ctx, page } = await newPage(360, 740);
-  await page.goto(BASE);
-  await page.waitForSelector('.card');
-  await page.locator('.chip', { hasText: 'Videostudiya' }).click();
-  check('Filtr “Videostudiya” → 2 ta', (await page.locator('.card').count()) === 2);
-  await page.selectOption('select', 'Chilonzor');
-  check('Videostudiya + Chilonzor → 1 ta', (await page.locator('.card').count()) === 1);
-  await page.selectOption('select', 'Mirobod');
-  const emptyText = await page.locator('.empty').innerText().catch(() => '');
-  check('Natija yo‘q → xabar va tozalash tugmasi', emptyText.includes('Filtrlarni tozalash'));
-  await page.screenshot({ path: `${SHOTS}/catalog-empty-360.png` });
-  await page.getByRole('button', { name: 'Filtrlarni tozalash' }).click();
-  check('Filtrlarni tozalash → 6 ta', (await page.locator('.card').count()) === 6);
-  await page.locator('.chip', { hasText: 'Podkast' }).click();
-  check('Filtr “Podkast” → 2 ta', (await page.locator('.card').count()) === 2);
-  // Klaviatura: radio guruhida o‘q tugmasi bilan almashish
-  await page.locator('input[name="studio-type"]:checked').focus();
-  await page.keyboard.press('ArrowLeft');
-  const checked = await page.locator('input[name="studio-type"]:checked').getAttribute('value');
-  check('Klaviatura: o‘q tugmasi bilan filtr almashadi', checked === 'video', checked);
-  await page.locator('.card__link').first().click();
-  await page.waitForSelector('.booking');
-  check('Kartadan studiya sahifasi ochiladi', page.url().includes('#/studiya/'));
-  await ctx.close();
-}
-
-// ---------- 3. Galereya ----------
-{
-  const { ctx, page } = await newPage(1440, 900);
-  await page.goto(`${BASE}#/studiya/yorug-loft`);
-  const before = await page.locator('.gallery__main img').getAttribute('src');
-  await page.locator('.gallery__thumb').nth(2).click();
-  const after = await page.locator('.gallery__main img').getAttribute('src');
-  check('Kichik surat bosilganda asosiy surat almashadi', before !== after, `${before} → ${after}`);
-  await ctx.close();
-}
-
-async function pickTomorrow(page, hour, duration) {
-  await page.locator('.date-chip', { hasText: 'Ertaga' }).click();
-  await page.locator('.slot', { hasText: `${hour}:00` }).click();
-  await page.locator('.segmented__item', { hasText: `${duration} soat` }).click();
-}
-
-// ---------- 4. 1-holat: qabul + saqlanish ----------
-{
-  const { ctx, page } = await newPage(360, 740);
-  await page.goto(`${BASE}#/studiya/yorug-loft`);
-  await page.waitForSelector('.slot');
-  await page.locator('.date-chip', { hasText: 'Ertaga' }).click();
-  const s14 = norm(await page.locator('.slot', { hasText: '14:00' }).innerText());
-  const s15 = norm(await page.locator('.slot', { hasText: '15:00' }).innerText());
-  check('Ertaga 14:00 bo‘sh ko‘rinadi', s14.includes('Bo‘sh'), s14);
-  check('Ertaga 15:00 band ko‘rinadi (matn + belgi)', s15.includes('Band') && s15.includes('✕'), s15);
-  check('Band soatni tanlab bo‘lmaydi', await page.locator('.slot', { hasText: '15:00' }).locator('input').isDisabled());
-  await pickTomorrow(page, 14, 1);
-  const sum = norm(await page.locator('.summary__main').innerText());
-  check('Xulosa: 14:00–15:00 · 180 000 so‘m', sum === '14:00–15:00 · 180 000 so‘m', sum);
-  await page.screenshot({ path: `${SHOTS}/case1-before-360.png`, fullPage: true });
-  await page.getByRole('button', { name: 'Bron qilish' }).click();
-  await page.waitForSelector('.confirm');
-  const conf = norm(await page.locator('.confirm').innerText());
-  check(
-    '1-holat: “Bron tasdiqlandi” + studiya, sana, vaqt, narx',
-    conf.includes('Bron tasdiqlandi') && conf.includes('Yorug‘ Loft') && conf.includes('Ertaga') && conf.includes('14:00–15:00') && conf.includes('180 000 so‘m'),
-    conf.slice(0, 120),
-  );
-  await page.screenshot({ path: `${SHOTS}/case1-confirm-360.png`, fullPage: true });
-  await page.getByRole('link', { name: 'Bronlarimga o‘tish' }).click();
-  await page.waitForSelector('.booking-item');
-  check('Bronlarim ro‘yxatida bron bor', (await page.locator('.booking-item').count()) === 1);
+  check('Kirmagan foydalanuvchiga login sahifasi', await page.isVisible('#login-name'));
+  await page.fill('#login-name', 'sherzod');
+  await page.fill('#login-pass', 'xato');
+  await page.click('button[type=submit]');
+  await page.waitForSelector('.inline-warning');
+  check('Noto‘g‘ri parol rad etiladi', (await page.innerText('.inline-warning')).includes('noto‘g‘ri'));
+  check('Qolgan urinishlar soni ko‘rsatiladi', (await page.innerText('.inline-warning')).includes('4 ta urinish'));
+  check('Login sahifasida demo hisoblar yo‘q', (await page.locator('.login__demo').count()) === 0);
+  await page.fill('#login-pass', 'Kadr2026!');
+  await page.click('button[type=submit]');
+  await page.waitForSelector('.hero');
+  check('To‘g‘ri parol bilan katalog ochiladi', (await page.locator('.card').count()) === 12);
+  check('Pro foydalanuvchida reklama yo‘q', (await page.locator('.ad-card').count()) === 0);
   await page.reload();
-  await page.waitForSelector('.booking-item');
-  const item = norm(await page.locator('.booking-item').first().innerText());
-  check('Sahifa yangilangandan keyin bron saqlangan (localStorage)', item.includes('14:00–15:00'), item);
-  check('Sarlavhada bronlar soni', norm(await page.locator('.badge').innerText()) === '1');
-  await page.screenshot({ path: `${SHOTS}/bookings-360.png`, fullPage: true });
-
-  // Bir xil vaqtni qayta bron qilib bo‘lmaydi: 14:00 endi band
-  await page.goto(`${BASE}#/studiya/yorug-loft`);
-  await page.locator('.date-chip', { hasText: 'Ertaga' }).click();
-  const s14b = norm(await page.locator('.slot', { hasText: '14:00' }).innerText());
-  check('Tasdiqlangan 14:00 endi “Band”', s14b.includes('Band'), s14b);
-  // Boshqa studiya shu vaqtda ham bo‘sh
-  await page.goto(`${BASE}#/studiya/sado-podkast`);
-  await page.locator('.date-chip', { hasText: 'Ertaga' }).click();
-  const other = norm(await page.locator('.slot', { hasText: '14:00' }).innerText());
-  check('Boshqa studiyada ertaga 14:00 bo‘sh', other.includes('Bo‘sh'), other);
-
-  // Demo holatini tiklash
-  await page.goto(`${BASE}#/bronlarim`);
-  await page.getByRole('button', { name: 'Demo holatini tiklash' }).click();
-  await page.waitForSelector('.empty');
-  check('Demo holatini tiklash bronlarni tozalaydi', (await page.locator('.booking-item').count()) === 0);
+  await page.waitForSelector('.hero');
+  check('Sahifa yangilansa ham sessiya saqlanadi', true);
+  await page.screenshot({ path: `${SHOTS}/catalog.png` });
   await ctx.close();
 }
 
-// ---------- 5. 2-holat: rad etish + taklif ----------
+// ---------- 2. Hudud (xarita yonidagi tugmalar) va sozlamalar ----------
 {
-  const { ctx, page } = await newPage(360, 740);
-  await page.goto(`${BASE}#/studiya/yorug-loft`);
-  await page.waitForSelector('.slot');
-  await pickTomorrow(page, 14, 2);
-  const sum = norm(await page.locator('.summary__main').innerText());
-  check('Xulosa: 14:00–16:00 · 360 000 so‘m', sum === '14:00–16:00 · 360 000 so‘m', sum);
-  await page.getByRole('button', { name: 'Bron qilish' }).click();
-  await page.waitForSelector('.result--conflict');
-  const alert = norm(await page.locator('.result--conflict').innerText());
-  check('2-holat: rad etildi va band oraliq 15:00–16:00 aytildi', alert.includes('rad etildi') && alert.includes('15:00–16:00'), alert.slice(0, 160));
-  check('2-holat: eng yaqin bo‘sh vaqt 13:00–15:00 taklif qilindi', alert.includes('13:00–15:00') && alert.includes('Eng yaqin'));
-  check('Natija sahifasiga o‘tilmadi', !page.url().includes('#/bron/'));
-  await page.screenshot({ path: `${SHOTS}/case2-conflict-360.png`, fullPage: true });
-  await page.locator('.suggestion').first().click();
-  const sum2 = norm(await page.locator('.summary__main').innerText());
-  const dateChecked = norm(await page.locator('.date-chip:has(input:checked)').innerText());
-  const durChecked = norm(await page.locator('.segmented__item:has(input:checked)').innerText());
-  check('Taklif bosilganda vaqt 13:00–15:00 bo‘ldi', sum2 === '13:00–15:00 · 360 000 so‘m', sum2);
-  check('Sana (Ertaga) va davomiylik (2 soat) saqlandi', dateChecked.startsWith('Ertaga') && durChecked === '2 soat', `${dateChecked} / ${durChecked}`);
-  check('Studiya saqlandi', page.url().includes('#/studiya/yorug-loft'));
-  check('Fokus “Bron qilish” tugmasida', await page.evaluate(() => document.activeElement?.textContent === 'Bron qilish'));
-  await page.keyboard.press('Enter');
-  await page.waitForSelector('.confirm');
-  const conf = norm(await page.locator('.confirm').innerText());
-  check('Taklif qilingan vaqt klaviatura bilan tasdiqlandi', conf.includes('13:00–15:00'), conf.slice(0, 100));
-  await ctx.close();
-}
-
-// ---------- 6. Qo‘shimcha qoidalar ----------
-{
-  const { ctx, page } = await newPage(1440, 900);
-  await page.goto(`${BASE}#/studiya/yorug-loft`);
-  await page.waitForSelector('.slot');
-  // 16:00–17:00: band 15–16 bilan kesishmaydi
-  await pickTomorrow(page, 16, 1);
-  await page.getByRole('button', { name: 'Bron qilish' }).click();
-  await page.waitForSelector('.confirm');
-  check('Ertaga 16:00–17:00 tasdiqlanadi (15–16 bilan kesishmaydi)', true);
-  // Yopilish vaqtidan oshish (21:00): indinga 20:00 dan 3 soat
-  await page.goto(`${BASE}#/studiya/yorug-loft`);
-  await page.locator('.date-chip').nth(2).click();
-  await page.locator('.slot', { hasText: '20:00' }).click();
-  await page.locator('.segmented__item', { hasText: '3 soat' }).click();
-  const warn = norm(await page.locator('.summary .inline-warning').innerText());
-  const disabled = await page.getByRole('button', { name: 'Bron qilish' }).isDisabled();
-  check('Yopilish vaqtidan oshadigan bron bloklanadi', disabled && warn.includes('21:00'), warn);
-  await page.screenshot({ path: `${SHOTS}/after-close-1440.png` });
-  // O‘tgan vaqt: bugungi o‘tgan soatlar tanlanmaydi
-  await page.goto(`${BASE}#/studiya/neon-box`);
-  await page.locator('.date-chip', { hasText: 'Bugun' }).click();
-  const nowH = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Tashkent' }).format(new Date()));
-  if (nowH > 12) {
-    const p = page.locator('.slot', { hasText: '12:00' });
-    check('Bugungi o‘tgan soat “O‘tgan” va tanlanmaydi', (await p.innerText()).includes('O‘tgan') && (await p.locator('input').isDisabled()));
-  }
-  // Boshqa vkladka uchun reload: bronlar soni 1
-  await page.goto(`${BASE}#/bronlarim`);
-  await page.waitForSelector('.booking-item');
-  check('Bronlarim: 1 ta bron (16:00–17:00)', (await page.locator('.booking-item').count()) === 1);
-  await page.screenshot({ path: `${SHOTS}/bookings-1440.png`, fullPage: true });
-  await ctx.close();
-}
-
-// ---------- 7. Rasmsiz (sekin internet) ----------
-{
-  const { ctx, page } = await newPage(360, 740);
-  await page.route('**/*.webp', () => {}); // rasmlar hech qachon kelmaydi
-  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.card');
-  const price = norm(await page.locator('.card .price').first().innerText());
-  check('Rasmlarsiz: narx ko‘rinadi', price === '180 000 so‘m / soat', price);
-  const h = await page.locator('.card .media').first().evaluate((el) => el.getBoundingClientRect().height);
-  check('Rasm joyi oldindan ajratilgan (4:3)', Math.abs(h - 328 * 0.75) < 3, `${h}px`);
-  await page.locator('.chip', { hasText: 'Fotostudiya' }).click();
-  check('Rasmlarsiz: filtr ishlaydi', (await page.locator('.card').count()) === 2);
-  await page.goto(`${BASE}#/studiya/yorug-loft`, { waitUntil: 'domcontentloaded' });
-  await pickTomorrow(page, 12, 1);
-  check('Rasmlarsiz: bron formasi ishlaydi', norm(await page.locator('.summary__main').innerText()).startsWith('12:00–13:00'));
-  await page.screenshot({ path: `${SHOTS}/no-images-360.png` });
-  await ctx.close();
-}
-
-// ---------- 8. Lazy loading va reduced motion ----------
-{
-  const { ctx, page } = await newPage(360, 740, { reducedMotion: 'reduce' });
-  const loaded = new Set();
-  page.on('request', (r) => r.url().endsWith('.webp') && loaded.add(r.url().split('/').pop()));
+  const { ctx, page } = await newPage(1366, 900);
+  await login(page, 'mehmon', 'mehmon123');
+  check('Bepul tarifda reklama kartasi bor', (await page.locator('.ad-card').count()) === 1);
+  check('Bepul tarifda menyuda AI Agent yo‘q', (await page.locator('.nav-link[href="#/ai-agent"]').count()) === 0);
+  // Kursor effekti: tugma bosilganda dumaloq to‘lqin paydo bo‘ladi.
+  await page.click('.district-btn:has-text("Olmazor")');
+  check('Bosilganda dumaloq to‘lqin', (await page.locator('.pfx__ripple').count()) > 0);
+  await page.mouse.move(400, 300);
+  await page.waitForTimeout(150);
+  check('Kursor ortidan halqa ergashadi', await page.evaluate(() => document.querySelector('.pfx__ring')?.classList.contains('is-on') ?? false));
+  // Profil: avatar tanlash va menyuda ko‘rinishi.
+  await page.click('a.user-chip');
+  await page.waitForSelector('.profile__card');
+  check('Profil: login va tarif', (await page.innerText('.profile__login')).includes('mehmon') && (await page.innerText('.plan-badge')).length > 0);
+  await page.click('.avatar-opt[aria-label$="fox"]');
+  await page.waitForTimeout(200);
+  check('Profil: avatar menyuda ko‘rinadi', (await page.getAttribute('.user-chip__avatar img', 'src'))?.includes('fox') ?? false);
   await page.goto(BASE);
-  await page.waitForLoadState('networkidle');
-  const eager = await page.locator('.card img').evaluateAll((imgs) => imgs.map((i) => i.loading));
-  check('Birinchi 2 ta surat darhol, qolganlari lazy', eager.slice(0, 2).every((l) => l === 'eager') && eager.slice(2).every((l) => l === 'lazy'), eager.join(','));
-  // Chrome lazy suratlarni ekrandan ~1250 px oldin yuklay boshlaydi — eng pastdagi (6-) surat esa kutadi.
-  check('Eng pastdagi surat skrollgacha yuklanmadi', !loaded.has('suhbat-xonasi-1-480.webp'), [...loaded].join(', '));
-  await page.locator('.card').last().scrollIntoViewIfNeeded();
+  await page.waitForSelector('.district-btn');
+  await page.click('.district-btn:has-text("Chilonzor")');
+  check('Chilonzor tanlansa 1 ta studiya', (await page.locator('.card').count()) === 1 && page.url().includes('hudud=chilonzor'));
+  await page.click('.district-btn:has-text("Butun")');
+  await page.click('button[aria-label="Sozlamalar"]');
+  await page.click('.seg__item:has-text("English")');
+  await page.click('.seg__item:has-text("Night")');
+  await page.click('.season-opt--winter');
+  check('Til, rejim va fasl o‘zgaradi', await page.evaluate(() => {
+    const r = document.documentElement;
+    return r.lang === 'en' && r.dataset.theme === 'dark' && r.dataset.season === 'winter';
+  }));
+  check('Qishda qor (canvas) bor', (await page.locator('canvas.scene__particles--winter').count()) === 1);
+  await page.click('.season-opt--summer');
+  check('Yozda zarrachalar yo‘q', (await page.locator('canvas.scene__particles').count()) === 0);
+  // SFX: tovushlar chalinadi va sozlamada o‘chiriladi.
+  const sfxCount = () => page.evaluate(() => window.__sfx ?? 0);
   await page.waitForTimeout(400);
-  check('Skroll qilinganda pastdagi surat yuklandi', loaded.has('suhbat-xonasi-1-480.webp'));
-  check('Telefonda 480/800 px o‘lchamli suratlar tanlanadi', [...loaded].every((f) => !f.endsWith('-1200.webp')), [...loaded].join(', '));
-  const td = await page.locator('.chip span').first().evaluate((el) => getComputedStyle(el).transitionDuration);
-  check('prefers-reduced-motion: o‘tishlar o‘chadi', parseFloat(td) < 0.001, td);
+  const s0 = await sfxCount();
+  await page.click('.season-opt--autumn');
+  await page.waitForTimeout(500);
+  check('SFX: tanlashda tovush chalinadi', (await sfxCount()) > s0, `${s0} → ${await sfxCount()}`);
+  await page.click('.switch:has-text("SFX")');
+  check('SFX: sozlamada o‘chiriladi', await page.evaluate(() => JSON.parse(localStorage.getItem('kadr.settings.v1')).sound === false));
+  const s1 = await sfxCount();
+  await page.click('.season-opt--summer');
+  await page.waitForTimeout(400);
+  check('SFX: o‘chirilganda tovush yo‘q', (await sfxCount()) === s1);
+  await page.keyboard.press('Escape');
+  check('Ingliz tilidagi sarlavha', (await page.innerText('h1')).includes('perfect studio'));
+  await ctx.close();
+}
+
+// ---------- 2b. Sahifalar orasida panellar oqib o‘tadi (View Transitions) ----------
+{
+  const { ctx, page } = await newPage(1280, 800);
+  await login(page);
+  await page.evaluate(() => {
+    window.__vt = [];
+    const orig = document.startViewTransition.bind(document);
+    document.startViewTransition = (cb) => {
+      const t = orig(cb);
+      t.ready.then(() => {
+        window.__vt.push(document.getAnimations().map((a) => a.effect?.pseudoElement || '').filter((x) => x.startsWith('::view-transition-group(')));
+      });
+      return t;
+    };
+  });
+  await page.click('.card__link >> nth=0');
+  await page.waitForSelector('#bron');
+  await page.waitForFunction(() => !document.documentElement.classList.contains('vt-run'), null, { timeout: 5000 });
+  const groups = await page.evaluate(() => window.__vt[0] || []);
+  check('Morf: katalog → studiya o‘tishi animatsiyali', groups.length > 0, groups.join(' '));
+  check('Morf: karta rasmi galereyaga uchadi', groups.some((g) => g.includes('m-studio-')));
+  const left = await page.evaluate(() => ({ el: [...document.querySelectorAll('[style*="view-transition"]')].map((e) => e.className + ':' + e.getAttribute('style')), vt: document.documentElement.classList.contains('vt-run') }));
+  check('Morf: tugagach nomlar tozalanadi', left.el.length === 0 && !left.vt, JSON.stringify(left));
+  check('Morf: yangi sahifa ishlaydi (slot bosiladi)', await page.locator('.slot').first().isVisible());
+  // Effektlar o‘chiq bo‘lsa — animatsiyasiz oddiy almashish
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('kadr.settings.v1') || '{}'); s.effects = false; localStorage.setItem('kadr.settings.v1', JSON.stringify(s)); });
+  await page.reload();
+  await page.evaluate(() => { window.__n = 0; const o = document.startViewTransition.bind(document); document.startViewTransition = (cb) => { window.__n++; return o(cb); }; });
+  await page.click('a[href="#/obunalar"]');
+  await page.waitForTimeout(500);
+  check('Morf: “Effektlar” o‘chiq bo‘lsa ishlamaydi', (await page.evaluate(() => window.__n)) === 0);
+  await ctx.close();
+}
+
+// ---------- 3. Bron: rad etish → taklif → to‘lov (karta) → chek ----------
+{
+  const { ctx, page } = await newPage(1366, 900);
+  await login(page);
+  await page.goto(`${BASE}#/bronlarim`);
+  await page.click('button:has-text("Demo holatini tiklash")');
+  await page.goto(`${BASE}#/studiya/yorug-loft`);
+  await page.waitForSelector('#bron');
+  await page.click('.date-chip:has-text("Ertaga")');
+  await page.click('.slot:has-text("14:00")');
+  await page.click('.seg__item:has-text("2 soat")');
+  await page.click('#bron button:has-text("Bron qilish")');
+  await page.waitForSelector('.result--conflict');
+  check('14:00–16:00 rad etiladi (15:00–16:00 band)', (await page.innerText('.result--conflict')).includes('15:00–16:00'));
+  await page.click('.suggestion >> nth=0');
+  await page.click('#bron button:has-text("Bron qilish")');
+  await page.waitForSelector('dialog[open] .co-form');
+  await page.click('dialog[open] button[type=submit]');
+  check('Bo‘sh forma o‘tkazilmaydi', (await page.locator('.input-field__error').count()) === 3);
+  await page.fill('#co-firstName', 'Sherzod');
+  await page.fill('#co-lastName', 'Karimov');
+  await page.type('#co-phone', '901234567');
+  check('Telefon niqobi', (await page.inputValue('#co-phone')) === '+998 (90) 123-45-67');
+  await page.click('dialog[open] button[type=submit]');
+  await page.waitForSelector('.pay-methods');
+  check('3 xil to‘lov usuli', (await page.locator('.pay-method').count()) === 3);
+  await page.locator('input[autocomplete=cc-number]').type('8600123412345678');
+  await page.locator('input[autocomplete=cc-exp]').type('1230');
+  await page.click('.pay-btn');
+  await page.waitForSelector('.receipt', { timeout: 10_000 });
+  await page.waitForTimeout(600);
+  check('SFX: chek chiqqanda chek tovushi', await page.evaluate(() => (window.__sfxDur ?? []).some((d) => d >= 1.7)), JSON.stringify(await page.evaluate(() => window.__sfxDur)));
+  const total = await page.innerText('.receipt__total');
+  check('Chek: Pro 10% chegirma bilan 324 000 so‘m', total.replace(/\s/g, '').includes('324000'));
+  check('Chekda QR kod bor', (await page.locator('.qr svg').count()) === 1);
+  await page.screenshot({ path: `${SHOTS}/receipt.png`, fullPage: true });
+
+  // Click orqali
+  await page.goto(`${BASE}#/studiya/neon-box`);
+  await page.waitForSelector('#bron');
+  await page.click('.date-chip >> nth=2');
+  await page.click('.slot.slot--free >> nth=0');
+  await page.click('#bron button:has-text("Bron qilish")');
+  await page.waitForSelector('dialog[open] .co-form');
+  check('Mijoz ma’lumotlari eslab qolinadi', (await page.inputValue('#co-firstName')) === 'Sherzod');
+  await page.click('dialog[open] button[type=submit]');
+  await page.click('.pay-method--click');
+  await page.click('button:has-text("SMS kod yuborish")');
+  await page.locator('#click-code').type('123456');
+  await page.click('.pay-btn');
+  await page.waitForSelector('.receipt', { timeout: 10_000 });
+  check('Click orqali to‘lov', (await page.innerText('.receipt')).includes('Click'));
+
+  // Google Pay
+  await page.goto(`${BASE}#/studiya/sado-podkast`);
+  await page.waitForSelector('#bron');
+  await page.click('.date-chip >> nth=3');
+  await page.click('.slot.slot--free >> nth=1');
+  await page.click('#bron button:has-text("Bron qilish")');
+  await page.waitForSelector('dialog[open] .co-form');
+  await page.click('dialog[open] button[type=submit]');
+  await page.click('.pay-method--gpay');
+  await page.click('.gpay-btn');
+  await page.click('.gpay-sheet .pay-btn');
+  await page.waitForSelector('.receipt', { timeout: 10_000 });
+  check('Google Pay orqali to‘lov', (await page.innerText('.receipt')).includes('Google Pay'));
+
+  await page.goto(`${BASE}#/bronlarim`);
+  await page.waitForSelector('.booking-item');
+  check('Bronlarimda 3 ta to‘langan bron', (await page.locator('.paid-chip').count()) === 3);
+  await page.click('button:has-text("Demo holatini tiklash")');
+  await ctx.close();
+}
+
+// ---------- 4. AI Agent (Pro) ----------
+{
+  const { ctx, page } = await newPage(1366, 900);
+  await login(page);
+  check('Pro tarifda menyuda AI Agent bor', (await page.locator('.nav-link[href="#/ai-agent"]').count()) === 1);
+  await page.goto(`${BASE}#/ai-agent`);
+  await page.waitForSelector('.preset-btn');
+  check('AI Agent: 6 ta tayyor savol', (await page.locator('.preset-btn').count()) === 6);
+  await page.click('.preset-btn >> nth=1');
+  await page.waitForSelector('.msg__bubble--typing', { timeout: 3000 });
+  check('AI Agent: “yozmoqda…” ko‘rinadi', (await page.innerText('.chat__status')).includes('yozmoqda'));
+  await page.waitForSelector('.msg--bot .msg__links', { timeout: 15_000 });
+  const ans = await page.locator('.msg--bot .msg__bubble').last().innerText();
+  check('AI Agent: bo‘sh vaqt javobi (jonli ma’lumot)', ans.includes('16:00–18:00') || ans.includes('bo‘sh'), ans.slice(0, 60).replace(/\n/g, ' '));
+  const BOT = '.msg--bot .msg__bubble:not(.msg__bubble--typing)';
+  const chat = async (text) => {
+    const n = await page.locator(BOT).count();
+    await page.fill('.chat__input input', text);
+    await page.press('.chat__input input', 'Enter');
+    await page.waitForFunction(
+      ([sel, k]) => document.querySelectorAll(sel).length > k && !document.querySelector('.is-streaming') && !document.querySelector('.msg__bubble--typing'),
+      [BOT, n],
+      { timeout: 15_000 },
+    );
+    return page.locator(BOT).last().innerText();
+  };
+  check('AI Agent: “Salom” → yordam taklifi', (await chat('Salom')) === 'Salom! Sizga qanday yordam bera olaman?');
+  check('AI Agent: “qalesan” → javob', (await chat('qalesan')).includes('Sizga qanday yordam bera olaman?'));
+  check('AI Agent: tuman bo‘yicha qidiruv', (await chat('Sergelida studiya bormi?')).includes('Katta Pavilyon'));
+  check('AI Agent: ruscha savolga ruscha javob', /[а-я]/.test(await chat('Сколько стоит Neon Box?')));
+  check('AI Agent: tushunmagan savolga misollar', (await chat('asdf qwerty')).includes('Masalan'));
+  await page.screenshot({ path: `${SHOTS}/agent.png` });
+  await ctx.close();
+  const { ctx: c2, page: p2 } = await newPage(1366, 900);
+  await login(p2, 'mehmon', 'mehmon123');
+  await p2.goto(`${BASE}#/ai-agent`);
+  await p2.waitForSelector('.agent-locked');
+  check('AI Agent: bepul tarifda yopiq', (await p2.locator('.preset-btn').count()) === 0);
+  await c2.close();
+}
+
+// ---------- 5. Litsenziya bilan obunani faollashtirish va yo‘riqnoma ----------
+{
+  const { ctx, page } = await newPage(1366, 900);
+  await login(page, 'mehmon', 'mehmon123');
+  await page.goto(`${BASE}#/obunalar`);
+  await page.waitForSelector('#license-code');
+  // Avvalgi ishga tushirishdan qolgan tarifni tozalash.
+  if (await page.isVisible('button:has-text("Bepul tarifga qaytish")')) await page.click('button:has-text("Bepul tarifga qaytish")');
+  await page.type('#license-code', 'kadr std aaaa bbbb');
+  check('Litsenziya: kod KADR-STD-AAAA-BBBB ko‘rinishiga keladi', (await page.inputValue('#license-code')) === 'KADR-STD-AAAA-BBBB');
+  await page.click('.license__form button[type=submit]');
+  await page.waitForSelector('#license-err');
+  check('Litsenziya: noto‘g‘ri kod rad etiladi', (await page.innerText('#license-err')).includes('topilmadi'));
+  // Haqiqiy kod repoda saqlanmaydi: LICENSE_CODE=KADR-STD-... npm run e2e
+  if (process.env.LICENSE_CODE) {
+    await page.fill('#license-code', '');
+    await page.type('#license-code', process.env.LICENSE_CODE);
+    await page.click('.license__form button[type=submit]');
+    await page.waitForSelector('.toast');
+    check('Litsenziya: tarif faollashdi', /STD|PRO/.test(await page.innerText('.user-chip')));
+    await page.click('button:has-text("Bepul tarifga qaytish")');
+    await page.waitForTimeout(400);
+    check('Litsenziya: bepul tarifga qaytish', !/STD|PRO/.test(await page.innerText('.user-chip')));
+    // Qayta faollashtirib, chiqib-kiramiz: tarif o‘chishi kerak (demo — faqat joriy kirish uchun).
+    await page.fill('#license-code', '');
+    await page.type('#license-code', process.env.LICENSE_CODE);
+    await page.click('.license__form button[type=submit]');
+    await page.waitForFunction(() => /STD|PRO/.test(document.querySelector('.user-chip')?.textContent ?? ''));
+    await page.click('button[aria-label="Chiqish"]');
+    await login(page, 'mehmon', 'mehmon123');
+    check('Litsenziya: qayta kirganda tarif nofaol', !/STD|PRO/.test(await page.innerText('.user-chip')));
+  }
+  // Server tomoni: faollashtirilgan tarif keyingi login’da qaytariladi.
+  {
+    const api = (path, body, token) =>
+      page.evaluate(
+        async ([path, body, token]) => {
+          const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+          return r.json();
+        },
+        [path, body, token],
+      );
+    const first = await api('api/auth/login', { login: 'sherzod', password: 'Kadr2026!' });
+    await api('api/license/reset', {}, first.token);
+    const second = await api('api/auth/login', { login: 'sherzod', password: 'Kadr2026!' });
+    check('Qayta kirganda asl tarif qaytadi (sherzod → pro)', second.user?.plan === 'pro', second.user?.plan);
+  }
+  await page.goto(`${BASE}#/yoriqnoma`);
+  await page.waitForSelector('.yt-player video');
+  check('Yo‘riqnoma: pleylistda 7 ta video', (await page.locator('.chapter').count()) === 7);
+  const dur = await page.$eval('.yt-player video', (v) =>
+    new Promise((res) => (v.readyState >= 1 ? res(v.duration) : v.addEventListener('loadedmetadata', () => res(v.duration), { once: true }))),
+  );
+  check('Yo‘riqnoma: 1-video yuklanadi (davomiylik > 30 s)', dur > 30, String(dur));
+  await page.click('.chapter >> nth=2');
+  const toV3 = await page
+    .waitForFunction(() => document.querySelector('.guide__title')?.textContent?.startsWith('3-dars'), null, { timeout: 5000 })
+    .then(() => true, () => false);
+  check('Yo‘riqnoma: pleylistdan 3-videoga o‘tish', toV3);
+  check('Yo‘riqnoma: Drive havolasi', (await page.getAttribute('a.yt-pill[href*="drive.google.com"]', 'href')).includes('/file/d/'));
+  await page.$eval('.yt-player video', (v) =>
+    new Promise((res) => (v.readyState >= 1 ? res() : v.addEventListener('loadedmetadata', () => res(), { once: true }))).then(() => {
+      v.muted = true;
+      v.currentTime = v.duration - 0.3;
+      return v.play();
+    }),
+  ).catch(() => undefined);
+  await page.waitForFunction(() => location.hash.includes('v=4'), null, { timeout: 8000 }).catch(() => undefined);
+  check('Yo‘riqnoma: video tugagach keyingisi ochiladi', (await page.evaluate(() => location.hash)).includes('v=4'));
+  await ctx.close();
+}
+
+// ---------- 6. Telefon kengligi ----------
+for (const [w, h] of [[360, 740], [390, 844]]) {
+  const { ctx, page } = await newPage(w, h, { isMobile: true, hasTouch: true });
+  await login(page);
+  check(`${w}px: katalogda gorizontal skroll yo‘q`, await noHScroll(page));
+  await page.goto(`${BASE}#/studiya/kadr-sahna`);
+  await page.waitForSelector('#bron');
+  check(`${w}px: studiya sahifasida gorizontal skroll yo‘q`, await noHScroll(page));
+  await page.goto(`${BASE}#/obunalar`);
+  await page.waitForSelector('.plan');
+  check(`${w}px: obunalarda gorizontal skroll yo‘q`, await noHScroll(page));
+  await page.goto(`${BASE}#/ai-agent`);
+  await page.waitForSelector('.chat');
+  check(`${w}px: AI Agent’da gorizontal skroll yo‘q`, await noHScroll(page));
+  await page.screenshot({ path: `${SHOTS}/agent-${w}.png` });
+  await page.goto(`${BASE}#/yoriqnoma`);
+  await page.waitForSelector('.yt-player');
+  check(`${w}px: yo‘riqnomada gorizontal skroll yo‘q`, await noHScroll(page));
+  await ctx.close();
+}
+
+// ---------- Intro (2.5D, CSS): kompyuter va telefonda to‘xtamay oxirigacha ----------
+for (const [w, h, season] of [[1280, 720, 'spring'], [390, 844, 'winter']]) {
+  const { ctx, page } = await newPage(w, h, { withIntro: true });
+  await ctx.addInitScript((se) => {
+    const s = JSON.parse(localStorage.getItem('kadr.settings.v1') || '{}');
+    localStorage.setItem('kadr.settings.v1', JSON.stringify({ ...s, season: se }));
+  }, season);
+  await page.goto(BASE);
+  check(`Intro ${w}px: tanlangan fasl (${season})`, (await page.getAttribute('.intro', 'data-season')) === season);
+  const started = await page.waitForSelector('.intro.is-playing', { timeout: 6000 }).then(() => true, () => false);
+  await page.waitForTimeout(2500);
+  const mid = await page.evaluate(() => document.querySelector('.intro')?.className ?? '');
+  check(`Intro ${w}px: boshlanadi va 2,5 soniyada ham davom etmoqda`, started && mid.includes('is-playing') && !mid.includes('is-leaving'), mid);
+  await page.waitForFunction(() => !document.querySelector('.intro'), null, { timeout: 8000 });
+  check(`Intro ${w}px: tugagach sayt ochiladi`, await page.isVisible('#login-name'));
+  await ctx.close();
+}
+
+// ---------- 7. 5 ta xatodan keyin blok ----------
+{
+  execFileSync(process.execPath, [UNLOCK]);
+  const { ctx, page } = await newPage(1280, 800);
+  await page.goto(BASE);
+  await page.fill('#login-name', 'sherzod');
+  for (let i = 0; i < 5; i++) {
+    await page.fill('#login-pass', `xato-${i}`);
+    await page.click('button[type=submit]');
+    await page.waitForFunction((n) => document.querySelector('.login__lock') || document.querySelector('.inline-warning')?.textContent?.includes(`${n} ta`), 4 - i);
+  }
+  check('Blok: 5 ta xatodan keyin kirish bloklandi', await page.isVisible('.login__lock'));
+  check('Blok: qolgan vaqt 5 daqiqa atrofida', /[45]:\d\d/.test(await page.innerText('.login__lock-left')));
+  check('Blok: tugma o‘chirilgan', await page.isDisabled('button[type=submit]'));
+  await page.reload();
+  await page.waitForSelector('.login__lock');
+  await page.fill('#login-pass', 'Kadr2026!');
+  check('Blok: sahifa yangilansa ham saqlanadi, to‘g‘ri parol ham o‘tmaydi', await page.isDisabled('button[type=submit]'));
+  const r = await page.evaluate(() => fetch('api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: 'sherzod', password: 'Kadr2026!' }) }).then((x) => x.status));
+  check('Blok: API ham 423 qaytaradi', r === 423, String(r));
+  execFileSync(process.execPath, [UNLOCK]);
+  await page.reload();
+  await page.waitForTimeout(500);
+  check('Blok: npm run unlock dan keyin ochiladi', !(await page.isVisible('.login__lock')));
   await ctx.close();
 }
 
 await browser.close();
 check('Konsolda xato yo‘q', errors.length === 0, errors.slice(0, 3).join(' | '));
-const failed = results.filter((r) => !r.ok);
-console.log(`\n${results.length - failed.length}/${results.length} tekshiruv o‘tdi`);
-process.exit(failed.length ? 1 : 0);
+const failed = results.filter((r) => !r.ok).length;
+console.log(`\n${results.length - failed}/${results.length} tekshiruv o‘tdi. Skrinshotlar: ${SHOTS}`);
+process.exit(failed ? 1 : 0);

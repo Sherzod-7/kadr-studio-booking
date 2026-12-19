@@ -3,7 +3,7 @@
 // (masalan, HttpBookingRepository: GET /studios/:id/bookings?date=..., POST /bookings).
 import { getDemoBookings } from '../data/demoBookings';
 import { getStudio } from '../data/studios';
-import { decideBooking, type Booking, type BookingDecision, type BookingRequest } from './rules';
+import { decideBooking, type Booking, type BookingDecision, type BookingRequest, type Customer, type Payment } from './rules';
 import type { ISODate } from '../lib/dates';
 
 export type CreateResult = BookingDecision & { booking?: Booking };
@@ -14,7 +14,9 @@ export interface BookingRepository {
   /** Shu brauzerda qilingan bronlar. */
   listMine(): Promise<Booking[]>;
   getMine(id: string): Promise<Booking | undefined>;
-  create(req: BookingRequest): Promise<CreateResult>;
+  /** Saqlamasdan tekshirish (to‘lovdan oldin vaqt hali bo‘shligini bilish uchun). */
+  check(req: BookingRequest): Promise<BookingDecision>;
+  create(req: BookingRequest, extra?: { customer?: Customer; payment?: Payment }): Promise<CreateResult>;
   cancel(id: string): Promise<void>;
   /** Faqat demo uchun: o‘z bronlarini o‘chirib, boshlang‘ich holatga qaytarish. */
   resetDemo(): Promise<void>;
@@ -97,7 +99,13 @@ export class LocalBookingRepository implements BookingRepository {
     return this.readMine().find((b) => b.id === id);
   }
 
-  async create(req: BookingRequest): Promise<CreateResult> {
+  async check(req: BookingRequest): Promise<BookingDecision> {
+    const studio = getStudio(req.studioId);
+    if (!studio) throw new Error('Studiya topilmadi');
+    return decideBooking(req, studio, this.all(), this.now());
+  }
+
+  async create(req: BookingRequest, extra: { customer?: Customer; payment?: Payment } = {}): Promise<CreateResult> {
     const studio = getStudio(req.studioId);
     if (!studio) throw new Error('Studiya topilmadi');
     // Har safar saqlangan ma'lumotni yangidan o‘qiymiz — boshqa vkladkada qilingan bron ham hisobga olinadi.
@@ -110,8 +118,10 @@ export class LocalBookingRepository implements BookingRepository {
       date: req.date,
       start: decision.range.start,
       end: decision.range.end,
-      total: decision.total,
+      total: extra.payment?.total ?? decision.total,
       createdAt: this.now().toISOString(),
+      ...(extra.customer ? { customer: extra.customer } : {}),
+      ...(extra.payment ? { payment: extra.payment } : {}),
     };
     this.writeMine([...this.readMine(), booking]);
     return { ...decision, booking };

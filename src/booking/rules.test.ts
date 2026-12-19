@@ -3,7 +3,9 @@ import { decideBooking, findFreeSlots, overlaps, slotState, type Booking } from 
 import { getDemoBookings, DEMO_STUDIO_ID } from '../data/demoBookings';
 import { getStudio } from '../data/studios';
 import { addDays, toISODate } from '../lib/dates';
-import { formatPrice, formatRange } from '../lib/format';
+import { makeFormatters } from '../i18n';
+
+const { price: formatPrice, range: formatRange } = makeFormatters('uz');
 
 const now = new Date(2026, 10, 25, 20, 59); // 25-noyabr, 20:59
 const today = toISODate(now);

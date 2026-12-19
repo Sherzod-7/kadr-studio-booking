@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
-import type { ISODate } from '../../lib/dates';
-import { parseISODate } from '../../lib/dates';
-import { MONTHS, WEEKDAYS_SHORT, formatDateLong, relativeDayLabel } from '../../lib/format';
+import { useI18n } from '../../i18n';
+import { parseISODate, type ISODate } from '../../lib/dates';
 
 interface Props {
   dates: ISODate[];
@@ -11,13 +10,14 @@ interface Props {
 }
 
 export function DatePicker({ dates, today, value, onChange }: Props) {
+  const f = useI18n();
   const listRef = useRef<HTMLDivElement>(null);
 
   // Tanlangan sana ko‘rinib turishi uchun (masalan, URL’dan kelganda).
   useEffect(() => {
-    const el = listRef.current?.querySelector<HTMLElement>('input:checked')?.parentElement;
-    if (el && listRef.current) {
-      const box = listRef.current;
+    const box = listRef.current;
+    const el = box?.querySelector<HTMLElement>('input:checked')?.parentElement;
+    if (el && box) {
       const left = el.offsetLeft - box.offsetLeft - 8;
       if (left < box.scrollLeft || left + el.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = left;
     }
@@ -25,24 +25,24 @@ export function DatePicker({ dates, today, value, onChange }: Props) {
 
   return (
     <fieldset className="field">
-      <legend className="field__label">Sana</legend>
+      <legend className="field__label">{f.t('booking.date')}</legend>
       <div className="date-strip" ref={listRef}>
         {dates.map((iso) => {
           const d = parseISODate(iso);
-          const rel = relativeDayLabel(iso, today);
+          const rel = f.relDay(iso, today);
           return (
-            <label key={iso} className="date-chip" title={formatDateLong(iso)}>
+            <label key={iso} className="date-chip" title={f.dateLong(iso)}>
               <input
                 type="radio"
                 name="date"
                 value={iso}
                 checked={value === iso}
                 onChange={() => onChange(iso)}
-                aria-label={`${rel ? `${rel}, ` : ''}${formatDateLong(iso)}`}
+                aria-label={`${rel ? `${rel}, ` : ''}${f.dateLong(iso)}`}
               />
-              <span className="date-chip__top">{rel ?? WEEKDAYS_SHORT[d.getDay()]}</span>
+              <span className="date-chip__top">{rel ?? f.weekdayShort(d)}</span>
               <span className="date-chip__day">{d.getDate()}</span>
-              <span className="date-chip__month">{MONTHS[d.getMonth()].slice(0, 3)}</span>
+              <span className="date-chip__month">{f.monthShort(d)}</span>
             </label>
           );
         })}
